@@ -32,6 +32,8 @@ CognateSyncは、日本語などの非英語による仕様書からAIアプリ�
 
 CognateSyncは、この経験から**ライブ翻訳ではなく、確定した静的リポジトリに対する翻訳・監査・再生成**へと方針を発展させたものです。
 
+この問題は、まずローカル LLM で顕在化していますが、本質的にはオープンソース LLM 全般に共通する課題です。さらに、クローズドなクラウド LLM でも、学習データの偏りやコスト最適化の進展により、将来的に深刻化しうる問題です。日本語のようなマイナー言語の話者として、この将来的な危機に備えることが CognateSync の長期的な目標です。
+
 ### 基本原則
 
 - **英語正本で開発する**: AIエージェントが開発する唯一の正本は英語のソースツリーです。
@@ -252,6 +254,8 @@ This can affect:
 The predecessor project, [Kakehashi](https://github.com/Fuchi-JPN/kakehashi), evaluated an API proxy for Japanese-English and English-Japanese translation between a coding agent and an LLM. However, streaming text fragments made it difficult to understand the structure of code and tool calls, and to audit for missing translations after the fact.
 
 Based on this experience, CognateSync moves **from live translation to translation, auditing, and regeneration over finalized static repositories**.
+
+This problem surfaces first in local LLMs, but it is fundamentally a challenge shared by open-source LLMs in general. It may also become more serious over time for closed cloud LLMs, as training data skew and cost optimization progress. As speakers of a minor language such as Japanese, preparing for this future risk is CognateSync's long-term goal.
 
 ### Basic Principles
 
