@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -9,7 +11,9 @@ import pytest
 from cognatesync_core.assets.ledger import load_ledger
 from cognatesync_core.assets.messages import load_messages
 from cognatesync_core.assets.overrides import upsert_override
+from cognatesync_core.config import load_config, write_config
 from cognatesync_core.mirror.runner import AuditBlockedError, run_mirror
+from cognatesync_core.translate.engine import TranslationError, TranslationResponse
 from cognatesync_core.workspace import Workspace
 
 
@@ -86,3 +90,143 @@ def test_override_applied(sample_workspace: Path, fake_engine, tmp_path: Path) -
     assert updated.current_translation.text == "備品在庫一覧"
     assert updated.status == "approved"
     assert "備品在庫一覧" in (out / "locales" / "ja.json").read_text(encoding="utf-8")
+
+
+def test_mirror_deduplicates_identical_texts(
+    sample_workspace: Path, fake_engine, tmp_path: Path
+) -> None:
+    workspace = Workspace(sample_workspace)
+    text = "Duplicate comment for deduplication test."
+    for name in ("dup_a.py", "dup_b.py"):
+        (sample_workspace / "app" / name).write_text(
+            f"# {text}\n", encoding="utf-8"
+        )
+    out = tmp_path / "mirror"
+    result = run_mirror(workspace, "ja", out_path=out, engine=fake_engine)
+
+    matching = [call for call in fake_engine.calls if call.text == text]
+    assert len(matching) == 1
+    assert result.deduplicated >= 1
+    for name in ("dup_a.py", "dup_b.py"):
+        assert "訳 " + text in (out / "app" / name).read_text(encoding="utf-8")
+
+
+def test_mirror_runs_translations_concurrently(
+    sample_workspace: Path, tmp_path: Path
+) -> None:
+    workspace = Workspace(sample_workspace)
+    config = load_config(workspace)
+    config.translation.concurrency = 4
+    config.translation.checkpoint_every = 5
+    write_config(workspace, config)
+    for index in range(8):
+        (sample_workspace / "app" / f"parallel_{index}.py").write_text(
+            f"# Parallel comment {index}\n", encoding="utf-8"
+        )
+
+    class SlowEngine:
+        def __init__(self) -> None:
+            self.lock = threading.Lock()
+            self.active = 0
+            self.max_active = 0
+            self.calls = 0
+
+        def config_hash(self) -> str:
+            return "slow"
+
+        def translate(self, request):
+            with self.lock:
+                self.active += 1
+                self.max_active = max(self.max_active, self.active)
+                self.calls += 1
+            time.sleep(0.01)
+            with self.lock:
+                self.active -= 1
+            return TranslationResponse("訳 " + request.text, "stop", "slow")
+
+    engine = SlowEngine()
+    result = run_mirror(
+        workspace, "ja", out_path=tmp_path / "mirror", engine=engine
+    )
+    assert result.translated > 0
+    assert engine.max_active >= 2
+    assert engine.max_active <= 4
+
+
+def test_mirror_retries_transient_translation_errors(
+    sample_workspace: Path, tmp_path: Path
+) -> None:
+    workspace = Workspace(sample_workspace)
+    config = load_config(workspace)
+    config.translation.concurrency = 1
+    config.translation.retry.max_attempts = 2
+    config.translation.retry.backoff_seconds = 0
+    config.translation.checkpoint_every = 100
+    write_config(workspace, config)
+
+    class FlakyEngine:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def config_hash(self) -> str:
+            return "flaky"
+
+        def translate(self, request):
+            self.calls += 1
+            if self.calls == 1:
+                raise TranslationError("temporary", retryable=True)
+            return TranslationResponse("訳 " + request.text, "stop", "flaky")
+
+    engine = FlakyEngine()
+    result = run_mirror(
+        workspace, "ja", out_path=tmp_path / "mirror", engine=engine
+    )
+    assert result.translated > 0
+    assert engine.calls >= 2
+
+
+def test_mirror_checkpoints_and_resumes(
+    sample_workspace: Path, fake_engine, tmp_path: Path
+) -> None:
+    workspace = Workspace(sample_workspace)
+    config = load_config(workspace)
+    config.translation.concurrency = 1
+    config.translation.checkpoint_every = 1
+    config.translation.retry.max_attempts = 1
+    write_config(workspace, config)
+
+    class FailingEngine:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def config_hash(self) -> str:
+            return "failing"
+
+        def translate(self, request):
+            self.calls += 1
+            if self.calls >= 3:
+                raise TranslationError("boom", retryable=False)
+            return TranslationResponse("訳 " + request.text, "stop", "failing")
+
+    with pytest.raises(TranslationError):
+        run_mirror(
+            workspace,
+            "ja",
+            out_path=tmp_path / "mirror",
+            engine=FailingEngine(),
+        )
+
+    ledger = load_ledger(workspace)
+    completed = {
+        unit.id
+        for unit in ledger.units
+        if unit.current_translation is not None
+        and unit.current_translation.lang == "ja"
+    }
+    assert len(completed) >= 2
+
+    result = run_mirror(
+        workspace, "ja", out_path=tmp_path / "mirror", engine=fake_engine
+    )
+    assert result.reused + result.catalog_approved >= len(completed)
+    assert completed.isdisjoint({call.unit_id for call in fake_engine.calls})

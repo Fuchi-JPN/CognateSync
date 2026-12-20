@@ -29,6 +29,7 @@ from cognatesync_core.translate.engine import (
     TranslationError,
     TranslationRequest,
     create_engine,
+    translate_with_retry,
 )
 from cognatesync_core.workspace import Workspace
 
@@ -185,7 +186,8 @@ def run_spec(
     def translate(text: str, kind: str) -> str:
         if not contains_cjk(text):
             return text
-        response = engine.translate(
+        response = translate_with_retry(
+            engine,
             TranslationRequest(
                 unit_id="spec",
                 text=text,
@@ -193,7 +195,8 @@ def run_spec(
                 target_lang=target_lang,
                 kind=kind,
                 glossary=glossary_pairs,
-            )
+            ),
+            config.translation.retry,
         )
         if set(extract_placeholders(text)) != set(extract_placeholders(response.text)):
             raise TranslationError(

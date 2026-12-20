@@ -5,17 +5,22 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from cognatesync_core.config import canonical_json
-from cognatesync_core.models import TranslationConfig
+from cognatesync_core.models import RetryConfig, TranslationConfig
 
 
 class TranslationError(Exception):
     """Raised when a translation request fails or is invalid."""
+
+    def __init__(self, message: str, *, retryable: bool = False) -> None:
+        super().__init__(message)
+        self.retryable = retryable
 
 
 @dataclass
@@ -44,7 +49,15 @@ class TranslationEngine(Protocol):
 
 
 def translation_config_hash(config: TranslationConfig) -> str:
-    payload = config.model_dump(mode="json")
+    # Execution-only settings (concurrency, retry, checkpointing) do not
+    # change the translation result, so keep them out of the provenance hash.
+    payload = {
+        "engine": config.engine,
+        "endpoint": config.endpoint,
+        "model": config.model,
+        "api_key_env": config.api_key_env,
+        "params": config.params,
+    }
     return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
 
 
@@ -116,9 +129,16 @@ class OpenAICompatibleEngine:
                 return json.load(response)
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace")[:500]
-            raise TranslationError(f"translation API HTTP {exc.code}: {body}") from exc
+            retryable = exc.code == 429 or 500 <= exc.code < 600
+            raise TranslationError(
+                f"translation API HTTP {exc.code}: {body}", retryable=retryable
+            ) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise TranslationError(f"translation API request failed: {exc}") from exc
+            raise TranslationError(
+                f"translation API request failed: {exc}", retryable=True
+            ) from exc
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise TranslationError(f"invalid translation API response: {exc}") from exc
 
     def translate(self, request: TranslationRequest) -> TranslationResponse:
         base_max_tokens = int(self.params.get("max_tokens", 1024))
@@ -141,6 +161,25 @@ class OpenAICompatibleEngine:
                 )
             return TranslationResponse(text=text, finish_reason=finish, model=self.config.model)
         raise TranslationError("translation truncated after retry (finish_reason=length)")
+
+
+def translate_with_retry(
+    engine: TranslationEngine,
+    request: TranslationRequest,
+    retry: RetryConfig,
+) -> TranslationResponse:
+    """Call ``engine.translate`` with exponential backoff for retryable errors."""
+    attempts = max(1, retry.max_attempts)
+    for attempt in range(attempts):
+        try:
+            return engine.translate(request)
+        except TranslationError as exc:
+            if not exc.retryable or attempt + 1 >= attempts:
+                raise
+            delay = retry.backoff_seconds * (2**attempt)
+            if delay > 0:
+                time.sleep(delay)
+    raise AssertionError("unreachable")
 
 
 def create_engine(config: TranslationConfig) -> TranslationEngine:

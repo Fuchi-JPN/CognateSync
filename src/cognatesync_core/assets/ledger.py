@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 
 import yaml
 
@@ -25,8 +26,12 @@ def load_ledger_or_empty(workspace: Workspace, project_id: str) -> Ledger:
 
 def write_ledger(workspace: Workspace, ledger: Ledger) -> None:
     workspace.units_dir.mkdir(parents=True, exist_ok=True)
-    with workspace.ledger_path.open("w", encoding="utf-8") as handle:
+    temporary = workspace.ledger_path.with_suffix(
+        workspace.ledger_path.suffix + f".{os.getpid()}.tmp"
+    )
+    with temporary.open("w", encoding="utf-8") as handle:
         yaml.safe_dump(ledger.model_dump(), handle, sort_keys=False, allow_unicode=True)
+    os.replace(temporary, workspace.ledger_path)
 
 
 def ledger_hash(ledger: Ledger) -> str:

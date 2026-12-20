@@ -1,0 +1,55 @@
+{
+  "benchmark": "pr-04-translation-execution",
+  "generated_at": "2026-12-20T19:24:04.841844+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "parameters": {
+    "units": 1000,
+    "latency_ms": 100,
+    "concurrency": 8
+  },
+  "results": {
+    "sequential": {
+      "seconds": 102.342,
+      "requests": 1000,
+      "translated": 1000
+    },
+    "parallel": {
+      "seconds": 17.204,
+      "requests": 1000,
+      "translated": 1000
+    },
+    "retry": {
+      "seconds": 2.995,
+      "requests": 219,
+      "transient_failures": 19,
+      "translated": 200,
+      "success": true
+    },
+    "resume": {
+      "failure_seconds": 2.225,
+      "completed": 20,
+      "resume_seconds": 1.315,
+      "resume_requests": 80,
+      "reused": 20,
+      "success": true
+    },
+    "dedup": {
+      "seconds": 1.005,
+      "requests": 50,
+      "translated": 100,
+      "deduplicated": 50
+    }
+  },
+  "acceptance": {
+    "speedup_target": 4.0,
+    "speedup": 5.95,
+    "speedup_met": true,
+    "retry_success": true,
+    "resume_no_retranslation": true,
+    "dedup_met": true
+  }
+}

@@ -272,6 +272,7 @@ def execute_job(
             "review_required": result.review_required,
             "overridden": result.overridden,
             "catalog_approved": result.catalog_approved,
+            "deduplicated": result.deduplicated,
         }
         save_report(workspace, f"mirror-{language}.json", {"summary": summary})
         status = "review-required" if result.review_required else "succeeded"

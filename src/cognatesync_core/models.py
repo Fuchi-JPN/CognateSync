@@ -111,12 +111,48 @@ class I18nConfig(StrictModel):
     catalog_dir: str = "locales"
 
 
+class RetryConfig(StrictModel):
+    max_attempts: int = 3
+    backoff_seconds: float = 1.0
+
+    @field_validator("max_attempts")
+    @classmethod
+    def _validate_max_attempts(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("max_attempts must be at least 1")
+        return value
+
+    @field_validator("backoff_seconds")
+    @classmethod
+    def _validate_backoff_seconds(cls, value: float) -> float:
+        if value < 0:
+            raise ValueError("backoff_seconds must not be negative")
+        return value
+
+
 class TranslationConfig(StrictModel):
     engine: str = "openai_compatible"
     endpoint: str = ""
     model: str = ""
     api_key_env: str = ""
     params: dict[str, Any] = Field(default_factory=dict)
+    concurrency: int = 1
+    retry: RetryConfig = Field(default_factory=RetryConfig)
+    checkpoint_every: int = 50
+
+    @field_validator("concurrency")
+    @classmethod
+    def _validate_concurrency(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("concurrency must be at least 1")
+        return value
+
+    @field_validator("checkpoint_every")
+    @classmethod
+    def _validate_checkpoint_every(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("checkpoint_every must be at least 1")
+        return value
 
 
 class BrowserCheckConfig(StrictModel):

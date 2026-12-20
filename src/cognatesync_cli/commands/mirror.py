@@ -74,6 +74,7 @@ def mirror_cmd(
         "review_required": result.review_required,
         "overridden": result.overridden,
         "catalog_approved": result.catalog_approved,
+        "deduplicated": result.deduplicated,
     }
     save_report(workspace, f"mirror-{language}.json", {"summary": summary})
     payload = make_result("mirror", status="ok", exit_code=int(ExitCode.SUCCESS), summary=summary)
@@ -82,5 +83,6 @@ def mirror_cmd(
         as_json,
         f"mirror written: {result.mirror_path} "
         f"(translated={result.translated}, reused={result.reused}, "
-        f"review_required={result.review_required}, overridden={result.overridden})",
+        f"review_required={result.review_required}, overridden={result.overridden}, "
+        f"deduplicated={result.deduplicated})",
     )
