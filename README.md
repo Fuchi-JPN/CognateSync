@@ -188,18 +188,20 @@ cognatesync serve    # http://127.0.0.1:8000
 
 | 文書 | 内容 |
 |---|---|
-| [詳細仕様書](docs/plan/CognateSync詳細仕様書_20261220.md) | 実装ベースの詳細仕様(設定、資産、抽出、監査、翻訳、ミラー、V0〜V8、CLI、サーバー、MCP) |
-| [利用ガイド](docs/plan/CognateSync利用ガイド_20261220.md) | Linux サーバーでのセットアップ、AI エージェント + MCP、Web 管理画面、検証・デプロイの手順 |
-| [開発報告書](docs/plan/CognateSync開発報告書_20261220.md) | 開発の経緯、実装、実験結果、不具合対応、今後の予定 |
-| [仕様案 v0.4](docs/plan/CognateSync仕様案_20261220.md) | 設計仕様 |
-| [アーキテクチャ検討](docs/plan/CognateSyncアーキテクチャ検討_20261215.md) | アーキテクチャの検討内容 |
-| [M0 決定](docs/plan/CognateSync_M0決定_20261219.md) | 方針・用語・検証レベルの決定 |
-| [M1-C 実験結果](docs/plan/CognateSync_M1-C実験結果_20261220.md) / [M2 実装結果](docs/plan/CognateSync_M2実装結果_20261220.md) | 各マイルストーンの結果 |
-| [M3 実行記録](docs/m3/execution_record.md) / [M3 サマリー](docs/m3/summary.md) | 30 ケースの実行記録と統計 |
-| [realistic 試験](docs/m3/realistic_e2e_report.md) | 実用ケース 5 本の結果 |
-| [ポーカー実装](docs/m3/poker_cognatesync_report.md) | ポーカーゲームの仕様・実装・E2E |
-| [P1/P2 改善](docs/m3/p1_p2_improvements.md) | 監査・spec の改善と回帰結果 |
+| [詳細仕様書](docs/plan/CognateSync詳細仕様書_20261220.md) / [English](docs/plan/CognateSync_Detailed_Specification_20261220.md) | 実装ベースの詳細仕様(設定、資産、抽出、監査、翻訳、ミラー、V0〜V8、CLI、サーバー、MCP) |
+| [利用ガイド](docs/plan/CognateSync利用ガイド_20261220.md) / [English](docs/plan/CognateSync_Usage_Guide_20261220.md) | Linux サーバーでのセットアップ、AI エージェント + MCP、Web 管理画面、検証・デプロイの手順 |
+| [開発報告書](docs/plan/CognateSync開発報告書_20261220.md) / [English](docs/plan/CognateSync_Development_Report_20261220.md) | 開発の経緯、実装、実験結果、不具合対応、今後の予定 |
+| [仕様案 v0.4](docs/plan/CognateSync仕様案_20261220.md) / [English](docs/plan/CognateSync_Specification_Draft_20261220.md) | 設計仕様 |
+| [アーキテクチャ検討](docs/plan/CognateSyncアーキテクチャ検討_20261215.md) / [English](docs/plan/CognateSync_Architecture_Study_20261215.md) | アーキテクチャの検討内容 |
+| [M0 決定](docs/plan/CognateSync_M0決定_20261219.md) / [English](docs/plan/CognateSync_M0_Decisions_20261219.md) | 方針・用語・検証レベルの決定 |
+| [M1-C 実験結果](docs/plan/CognateSync_M1-C実験結果_20261220.md) / [English](docs/plan/CognateSync_M1-C_Results_20261220.md) / [M2 実装結果](docs/plan/CognateSync_M2実装結果_20261220.md) / [English](docs/plan/CognateSync_M2_Results_20261220.md) | 各マイルストーンの結果 |
+| [M3 実行記録](docs/m3/execution_record.md) / [English](docs/m3/execution_record_en.md) / [M3 サマリー](docs/m3/summary.md) / [English](docs/m3/summary_en.md) | 30 ケースの実行記録と統計 |
+| [realistic 試験](docs/m3/realistic_e2e_report.md) / [English](docs/m3/realistic_e2e_report_en.md) | 実用ケース 5 本の結果 |
+| [ポーカー実装](docs/m3/poker_cognatesync_report.md) / [English](docs/m3/poker_cognatesync_report_en.md) | ポーカーゲームの仕様・実装・E2E |
+| [P1/P2 改善](docs/m3/p1_p2_improvements.md) / [English](docs/m3/p1_p2_improvements_en.md) | 監査・spec の改善と回帰結果 |
 | [日本語企画書 v0.2](docs/plan/CognateSync企画書_20261213.md) / [English Proposal v0.2](docs/plan/CognateSync_Proposal_20261213.md) | 初期の企画書(設計時点の文書) |
+
+> 主要文書の英語版は各項目の English から参照できます。その他の英語版(旧仕様案、M1 実装計画、M3 試験手順・仕様書、資料など)は [English](#english) セクションの Additional English Documentation を参照してください。
 
 ### リポジトリ構成
 
@@ -411,18 +413,47 @@ A walkthrough with screenshots: from a Japanese specification, implement in Engl
 
 | Document | Description |
 |---|---|
-| [Detailed Specification](docs/plan/CognateSync詳細仕様書_20261220.md) | Implementation-based specification (configuration, assets, extraction, audit, translation, mirror, V0–V8, CLI, server, MCP) |
-| [Usage Guide](docs/plan/CognateSync利用ガイド_20261220.md) | Setup on a Linux server, AI agent + MCP, web management console, verification and deployment |
-| [Development Report](docs/plan/CognateSync開発報告書_20261220.md) | Development history, implementation, experimental results, fixes, and future plans |
-| [Proposal v0.4](docs/plan/CognateSync仕様案_20261220.md) | Design specification |
-| [Architecture Study](docs/plan/CognateSyncアーキテクチャ検討_20261215.md) | Architecture study |
-| [M0 Decisions](docs/plan/CognateSync_M0決定_20261219.md) | Decisions on policies, terminology, and validation levels |
-| [M1-C Results](docs/plan/CognateSync_M1-C実験結果_20261220.md) / [M2 Results](docs/plan/CognateSync_M2実装結果_20261220.md) | Milestone results |
-| [M3 Execution Record](docs/m3/execution_record.md) / [M3 Summary](docs/m3/summary.md) | 30-case execution record and statistics |
-| [Realistic Trial](docs/m3/realistic_e2e_report.md) | Results of the five realistic cases |
-| [Poker Implementation](docs/m3/poker_cognatesync_report.md) | Poker specification, implementation, and E2E |
-| [P1/P2 Improvements](docs/m3/p1_p2_improvements.md) | Audit and spec improvements and regression results |
+| [Detailed Specification](docs/plan/CognateSync_Detailed_Specification_20261220.md) / [Japanese](docs/plan/CognateSync詳細仕様書_20261220.md) | Implementation-based specification (configuration, assets, extraction, audit, translation, mirror, V0–V8, CLI, server, MCP) |
+| [Usage Guide](docs/plan/CognateSync_Usage_Guide_20261220.md) / [Japanese](docs/plan/CognateSync利用ガイド_20261220.md) | Setup on a Linux server, AI agent + MCP, web management console, verification and deployment |
+| [Development Report](docs/plan/CognateSync_Development_Report_20261220.md) / [Japanese](docs/plan/CognateSync開発報告書_20261220.md) | Development history, implementation, experimental results, fixes, and future plans |
+| [Proposal v0.4](docs/plan/CognateSync_Specification_Draft_20261220.md) / [Japanese](docs/plan/CognateSync仕様案_20261220.md) | Design specification |
+| [Architecture Study](docs/plan/CognateSync_Architecture_Study_20261215.md) / [Japanese](docs/plan/CognateSyncアーキテクチャ検討_20261215.md) | Architecture study |
+| [M0 Decisions](docs/plan/CognateSync_M0_Decisions_20261219.md) / [Japanese](docs/plan/CognateSync_M0決定_20261219.md) | Decisions on policies, terminology, and validation levels |
+| [M1-C Results](docs/plan/CognateSync_M1-C_Results_20261220.md) / [Japanese](docs/plan/CognateSync_M1-C実験結果_20261220.md) / [M2 Results](docs/plan/CognateSync_M2_Results_20261220.md) / [Japanese](docs/plan/CognateSync_M2実装結果_20261220.md) | Milestone results |
+| [M3 Execution Record](docs/m3/execution_record_en.md) / [Japanese](docs/m3/execution_record.md) / [M3 Summary](docs/m3/summary_en.md) / [Japanese](docs/m3/summary.md) | 30-case execution record and statistics |
+| [Realistic Trial](docs/m3/realistic_e2e_report_en.md) / [Japanese](docs/m3/realistic_e2e_report.md) | Results of the five realistic cases |
+| [Poker Implementation](docs/m3/poker_cognatesync_report_en.md) / [Japanese](docs/m3/poker_cognatesync_report.md) | Poker specification, implementation, and E2E |
+| [P1/P2 Improvements](docs/m3/p1_p2_improvements_en.md) / [Japanese](docs/m3/p1_p2_improvements.md) | Audit and spec improvements and regression results |
 | [Japanese Proposal v0.2](docs/plan/CognateSync企画書_20261213.md) / [English Proposal v0.2](docs/plan/CognateSync_Proposal_20261213.md) | Initial proposals (design-time documents) |
+
+### Additional English Documentation
+
+The following documents also have English translations. The Japanese originals remain in the repository.
+
+| Document | Description |
+|---|---|
+| [M1 Implementation Plan](docs/plan/CognateSync_M1_Implementation_Plan_20261219.md) | M1 implementation plan (core + CLI skeleton, AGENTS.md generation, verification gate) |
+| [Specification Draft 2026-12-19](docs/plan/CognateSync_Specification_Draft_20261219.md) | Specification draft v0.3 (M0 decisions reflected) |
+| [Specification Draft 2026-12-14](docs/plan/CognateSync_Specification_Draft_20261214.md) | Specification draft v0.1 (working draft) |
+| [Origin Story](docs/plan/CognateSync_Origin_Story.md) | Background on how the CognateSync project came about |
+| [Proposal Draft](docs/plan/CognateSync_Proposal_Draft.md) | Initial proposal draft v0.1 |
+| [M3 Procedure](docs/m3/procedure_en.md) | M3 trial procedure (pre-registered) |
+| [Usage Guide (docs/guides copy)](docs/guides/CognateSync_Usage_Guide_20261220.md) | Copy of the usage guide in docs/guides |
+| [Development Report (docs/reports copy)](docs/reports/CognateSync_Development_Report_20261220.md) | Copy of the development report in docs/reports |
+| [PLaMo 3 Translate Guide](docs/materials/plamo-3-translate-macbook-en-guide.md) | Operating guide for PLaMo 3 Translate 31B MLX-4bit on MacBook |
+| [HP ZBook Specification Report](docs/materials/HP-ZBook-15-G6-2_spec_report_en.md) | Hardware specification report for the build machine |
+
+#### M3 Test Specifications
+
+| Topic | English specifications |
+|---|---|
+| BBS | [Basic](docs/m3/specs/bbs-lv1-en.md) / [Standard](docs/m3/specs/bbs-lv2-en.md) / [Advanced](docs/m3/specs/bbs-lv3-en.md) |
+| Inventory | [Basic](docs/m3/specs/inventory-lv1-en.md) / [Standard](docs/m3/specs/inventory-lv2-en.md) / [Advanced](docs/m3/specs/inventory-lv3-en.md) |
+| Markdown memo | [Basic](docs/m3/specs/memo-lv1-en.md) / [Standard](docs/m3/specs/memo-lv2-en.md) / [Advanced](docs/m3/specs/memo-lv3-en.md) |
+| Task management | [Basic](docs/m3/specs/todo-lv1-en.md) / [Standard](docs/m3/specs/todo-lv2-en.md) / [Advanced](docs/m3/specs/todo-lv3-en.md) |
+| Weather | [Basic](docs/m3/specs/weather-lv1-en.md) / [Standard](docs/m3/specs/weather-lv2-en.md) / [Advanced](docs/m3/specs/weather-lv3-en.md) |
+| Realistic apps | [Budget](docs/m3/specs/realistic/budget-en.md) / [Flashcards](docs/m3/specs/realistic/flashcards-en.md) / [Meal planner](docs/m3/specs/realistic/mealplanner-en.md) / [Othello](docs/m3/specs/realistic/othello-en.md) / [Poker](docs/m3/specs/realistic/poker-en.md) / [Sudoku](docs/m3/specs/realistic/sudoku-en.md) |
+| Poker design documents | [Implementation progress](docs/m3/specs/poker/impl-progress-en.md) / [Design](docs/m3/specs/poker/poker-design-en.md) / [Implementation guide](docs/m3/specs/poker/poker-implementation-guide-en.md) |
 
 ### Repository Layout
 

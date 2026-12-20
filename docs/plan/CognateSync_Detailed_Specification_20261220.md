@@ -1,0 +1,1105 @@
+# CognateSync Detailed Specification
+
+> English translation of the Japanese original: [CognateSync詳細仕様書_20261220.md](./CognateSync詳細仕様書_20261220.md).
+
+- **Version**: 2026-12-20 (implementation-based)
+- **Target implementation**: CognateSync 0.1.0 (latest commit at time of writing: `9d80ecc`)
+- **Related documents**: `README.md`, `docs/plan/CognateSync仕様案_20261220.md`, `docs/plan/CognateSync開発報告書_20261220.md`, `docs/plan/CognateSync利用ガイド_20261220.md`
+
+This document describes the specifications of configuration, assets, extraction, audit, translation, mirror, verification, packaging, CLI, server, and MCP, taking the **current implementation** as authoritative. For design background and experiment results, refer to the Development Report.
+
+---
+
+## 1. Overview
+
+### 1.1 Purpose
+
+CognateSync is an auditable multilingual source-generation framework that uses the English source (L1) as its sole source and generates a Japanese audit mirror (L2) and Japanese deployment (L3).
+
+- Only English is placed in L1 (code, comments, docstrings, UI messages)
+- Translation targets are comments, docstrings, natural language in templates, and message catalogs
+- Translations are managed in a ledger, and changes, moves, and deletions are rematched
+- Quality is ensured through audit, verification (V0–V8), and provenance (manifest)
+- No external SaaS is used (translation uses an OpenAI-compatible API)
+
+### 1.2 Three trees
+
+| Tree | Default location | Role |
+|---|---|---|
+| **L1** | Project root | English source. The only editing target |
+| **L2** | `../<root.name>-<lang>-mirror/` | Translated mirror. For verification |
+| **L3** | `../<root.name>-<lang>-deploy/` | Translated deployment. For distribution |
+
+### 1.3 Terminology
+
+| Term | Meaning |
+|---|---|
+| Translation Unit | A single translation target unit. Comment, docstring, template text/attribute, or message. ID is `cs_<ULID26>` |
+| Message Key | Key of the message catalog. Dotted lowercase, such as `app.title` |
+| Ledger | Ledger of translation units (`.cognatesync/units/ledger.yaml`) |
+| Override | Human-confirmed translation. `.cognatesync/overrides/<lang>.yaml`. Takes precedence over the ledger |
+| Mirror | L2 tree. Source with translations applied + runtime catalog |
+| Manifest | Provenance information of the package (`manifest.json` / `cognatesync-manifest.json`) |
+| Source catalog | English message catalog (`.cognatesync/messages/en.yaml`) |
+| Target catalog | Message catalog for the target language (`.cognatesync/messages/<lang>.yaml`) |
+
+---
+
+## 2. Package Structure and Dependencies
+
+### 2.1 Structure
+
+```text
+src/cognatesync_core/
+  __init__.py            # __version__ = "0.1.0"
+  ids.py                 # prefixed ULID, message key validation
+  models.py              # Pydantic v2 strict models
+  workspace.py           # .cognatesync path definitions and discovery
+  config.py              # config load/write/hash, canonical JSON
+  placeholders.py        # {name} placeholder extraction
+  assets/                # glossary / messages / ledger / overrides
+  extract/               # python_adapter / typescript_adapter / template_html /
+                         # jinja2_adapter / nunjucks_adapter / template_select
+  audit/                 # rules / markers / runner
+  rules/agents_md.py     # AGENTS.md generation and checking
+  pipeline/              # units / rematch / tree
+  translate/engine.py    # OpenAI-compatible engine
+  mirror/                # runner / source_edit
+  verify/runner.py       # V0–V8
+  package/runner.py      # L3 generation and manifest
+  gate/runner.py         # precommit / full
+  report/                # schemas / store
+  spec/runner.py         # Japanese specification → English instructions
+
+src/cognatesync_cli/     # Click CLI (main.py + commands/*.py)
+src/cognatesync_server/  # FastAPI + SQLite jobs + Web admin UI
+src/cognatesync_mcp/     # stdio MCP server
+tests/                   # unit / integration, fixtures (sample_l1 / sample_node)
+experiments/             # scripts for evaluation, M3, realistic
+docs/                    # design, reports, specifications
+```
+
+### 2.2 Dependencies (pyproject.toml)
+
+- Runtime: `click>=8.1`, `pydantic>=2.5`, `PyYAML>=6.0`, `Jinja2>=3.1`, `fastapi>=0.115`, `uvicorn>=0.30`, `python-multipart>=0.0.9`, `mcp>=2.0`
+- Development: `pytest>=8`, `ruff>=0.4`, `flask>=3`, `httpx>=0.27`
+- Python >= 3.12
+- Console scripts: `cognatesync`, `cognatesync-mcp`
+- ruff: line-length 100, target py312, select E/F/I/UP/B (E501 ignored)
+
+---
+
+## 3. Workspace and Files
+
+### 3.1 L1 Layout
+
+```text
+<root>/
+  .cognatesync/
+    config.yaml            # project settings
+    glossary.yaml          # glossary
+    messages/
+      en.yaml              # English message catalog (source)
+      ja.yaml              # Japanese message catalog (target)
+    units/
+      ledger.yaml          # translation ledger
+    overrides/
+      ja.yaml              # human-confirmed overrides (optional)
+    reports/
+      *.json               # verification, mirror, and package reports
+    manifest.json          # manifest of the latest package (optional)
+    jobs.db                # server job DB (optional, SQLite WAL)
+  AGENTS.md                # rules block generated by the rules command
+  docs/
+    instructions.en.md     # output of the spec command (default)
+  <app source>             # app/, tests/, locales/, etc.
+```
+
+### 3.2 Contents of L2 / L3
+
+L2 (mirror):
+- Copy of L1 (excluding excluded directories) + translations applied
+- `locales/<lang>.json` (runtime catalog)
+- `.cognatesync/mirror/units.json` (snapshot of translation units)
+- For the Node.js stack, `node_modules` is bundled
+
+L3 (deployment):
+- Copy of L2 (excluding excluded directories)
+- Does not include `.cognatesync`
+- Includes `cognatesync-manifest.json`
+- `cognate:id=...` tracking annotations are removed
+- For the Node.js stack, `node_modules` is bundled
+
+### 3.3 Excluded Directories
+
+- Source discovery (`discover_source_files`): `.git`, `.cognatesync`, `.venv`, `venv`, `node_modules`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `dist`, `build`
+- Source tree hash: the above + `*.egg-info`
+- Mirror/package copying: the above plus `*.egg-info`. `node_modules` is retained only for `node-express`, and caches inside it are excluded
+
+### 3.4 Source File Types
+
+| Kind | Extensions | Notes |
+|---|---|---|
+| Python | `.py` | Always scanned |
+| Template | `.html` `.htm` `.jinja` `.jinja2` `.j2` `.njk` | Jinja2 / Nunjucks selected by stack |
+| Script | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | Scanned only for `node-express` |
+
+---
+
+## 4. Configuration (`.cognatesync/config.yaml`)
+
+`Config` is a Pydantic v2 strict model (`extra="forbid"`).
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `schema_version` | int | `1` | Schema version |
+| `project_id` | str | — | `proj_<ULID26>`. Required |
+| `name` | str | — | Project name. Required |
+| `source_lang` | str | `en` | Source language |
+| `target_langs` | list[str] | `["ja"]` | Target languages |
+| `reference_stack` | `python-flask` \| `node-express` | `python-flask` | Reference stack |
+| `i18n.function` | str | `t` | Message function name |
+| `i18n.catalog_dir` | str | `locales` | Directory of the runtime catalog |
+| `translation.engine` | str | `openai_compatible` | Engine type |
+| `translation.endpoint` | str | `""` | Base URL of the OpenAI-compatible API |
+| `translation.model` | str | `""` | Model ID |
+| `translation.api_key_env` | str | `""` | Name of the environment variable holding the API key |
+| `translation.params` | dict | `{}` | Engine-specific parameters |
+| `checks.v5_commands` | list[str] | `[]` | Build and test commands |
+| `checks.v6_commands` | list[str] | `[]` | GUI test commands |
+| `checks.v6_browser` | object \| null | `null` | Real-browser check |
+
+Fields of `checks.v6_browser`:
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `command` | str | — | Server startup command (executed by the shell) |
+| `url` | str | — | URL to check |
+| `expect_text` | list[str] | `[]` | Strings that must appear in the HTML |
+| `timeout_seconds` | float | `30.0` | Timeout for startup wait and page load |
+| `executable_path` | str \| null | `null` | Chromium executable (optional) |
+
+Keys used in `translation.params`:
+- `mode`: `plain` (default) or `plamo_chat_template`
+- `temperature` (default 0), `max_tokens` (default 1024), `stop` (list), `timeout` (default 600 seconds)
+- `context`: string. Passed to `chat_template_kwargs.context` of `plamo_chat_template`
+
+Hashes:
+- `config_hash(config) = sha256(canonical_json(config.model_dump(mode="json")))`
+- `canonical_json`: `json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))`
+
+---
+
+## 5. Identifiers, Assets, and Hashes
+
+### 5.1 IDs
+
+- A generated ID is `prefix_` + a 26-character ULID (Crockford Base32, `0123456789ABCDEFGHJKMNPQRSTVWXYZ`)
+- ULID regex: `^[0-7][0-9A-HJKMNP-TV-Z]{25}$`
+- Prefixes: `proj` (project), `term` (term), `cs` (translation_unit), `job` (job), `man` (manifest)
+- Validation regex: `^<prefix>_[0-7][0-9A-HJKMNP-TV-Z]{25}$`
+- The first 10 characters of a ULID are a millisecond timestamp; the remaining 16 characters are 10 bytes of randomness
+
+### 5.2 Message Keys
+
+- Regex: `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`
+- Two or more segments; each segment consists of lowercase alphanumeric characters and underscores, starting with a lowercase letter
+
+### 5.3 Glossary (`glossary.yaml`)
+
+`Glossary`: `schema_version` (default 1), `project_id`, `terms: list[Term]`. Duplicate term ids are forbidden.
+
+`Term`:
+- `id`: `term_<ULID26>` (required)
+- `source`: `dict[str, str]` (required, non-empty. Example: `{"en": "item"}`)
+- `target`: `dict[str, str]` (default `{}`. Example: `{"ja": "品目"}`)
+- `identifier`: str | null
+- `status`: `draft` / `approved` / `review-required` (default `draft`)
+- `note`: str | null
+
+`glossary_hash` is the SHA-256 of the canonical JSON.
+
+### 5.4 Message Catalog (`messages/<lang>.yaml`)
+
+`MessageCatalog`: `schema_version`, `project_id`, `language`, `messages: list[MessageEntry]`. Duplicate keys are forbidden.
+
+`MessageEntry`:
+- `key`: message key (required)
+- `text`: str (required)
+- `placeholders`: list[str] (default `[]`). Must match the set of `{name}` extracted from `text`, or validation fails
+- `status`: `draft` / `approved` / `review-required` (default `draft`)
+
+`messages_hash` is the SHA-256 of the canonical JSON.
+
+### 5.5 Ledger (`units/ledger.yaml`)
+
+`Ledger`: `schema_version`, `project_id`, `units: list[LedgerUnit]`. Duplicate unit ids are forbidden.
+
+`LedgerUnit`:
+- `id`: `cs_<ULID26>` (required)
+- `kind`: string (`comment` / `docstring` / `string` / `template-text` / `template-attribute` / `message`, etc.)
+- `path`: relative path from L1. For messages, `.cognatesync/messages/en.yaml`
+- `structure_path`: str | null (structure path)
+- `message_key`: str | null (message units only)
+- `source_hash`: SHA-256 of the source text (`sha256:<hex>`)
+- `status`: `new` / `translated` / `approved` / `changed` / `review-required` / `deleted` (default `new`)
+- `current_translation`: `{lang, text}` | null
+- `origin`: `{model, engine, config_hash, cache}` | null (`cache` is `hit` / `miss`)
+
+`ledger_hash` is the SHA-256 of the canonical JSON.
+
+### 5.6 Overrides (`overrides/<lang>.yaml`)
+
+`OverrideFile`: `schema_version`, `project_id`, `language`, `entries: list[OverrideEntry]`. Duplicate unit_ids are forbidden.
+
+`OverrideEntry`: `unit_id` (`cs_<ULID26>`), `text`, `note` (optional).
+
+### 5.7 Manifest
+
+`Manifest`:
+- `schema_version` (default 1)
+- `manifest_id`: `man_<ULID26>`
+- `project_id`: `proj_<ULID26>`
+- `source_commit`: str | null (git HEAD; null if not a git repository)
+- `source_hash`: source tree hash (`sha256:<hex>`)
+- `language`: target language
+- `glossary_hash`: glossary hash
+- `translation_memory_version`: ledger hash
+- `translation_engine`: `{name, version, configuration_hash}`
+- `generator_version`: version of CognateSync
+- `checks`: `["V0", ..., "V8"]`
+- `generated_at`: ISO-8601 (UTC)
+
+### 5.8 Reports
+
+`VerifyReport`: `schema_version`, `language`, `suite` (`predeploy` / `deploy` / `all`), `passed`, `checks: list[CheckResult]`, `generated_at`.
+
+`CheckResult`: `id` (V0–V8), `name`, `passed`, `details: list[str]`.
+
+Report files (`.cognatesync/reports/`):
+- `mirror-<lang>.json` (mirror run from the CLI/job)
+- `verify-<lang>-predeploy.json`
+- `verify-<lang>-deploy.json`
+- `verify-<lang>-<suite>.json` (verify job on the server; suite name)
+- `package-<lang>.json` (`{language, deploy, manifest}`)
+
+### 5.9 Source Tree Hash
+
+- Scan all files in L1 in ascending order of relative path
+- Exclusions: `.git`, `.cognatesync`, `.venv`, `venv`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `node_modules`, `dist`, `build`, `*.egg-info`
+- For each file, feed "relative path (UTF-8) + NUL + content + NUL" into SHA-256
+- The result is `sha256:<hex>`
+
+---
+
+## 6. Source Extraction
+
+### 6.1 File Discovery
+
+`discover_source_files(workspace)` returns `(python_files, template_files, script_files)`.
+- Files under excluded directories are not targets
+- `.py` → Python
+- Template extensions → templates
+- Script extensions → scripts (used only for `node-express` during audit and collection)
+- Results are in ascending path order
+
+### 6.2 Python Extraction (`extract_python`)
+
+- Parse with `ast.parse`. Failure is `unsupported` (`python-parse-error`)
+- Extract comments with `tokenize`. Failure is `unsupported` (`python-tokenize-error`)
+- Comments:
+  - Ignore `#!` on the first line
+  - Ignore technical comments beginning with `-*-`, `noqa`, `type: ignore`, `pragma: no cover`, `fmt:`, `ruff:`
+  - Parse markers; invalid `cognate:id=...` goes into `marker_errors`
+  - Comments with `cognate:skip` are not turned into units
+  - If the body after removing markers is empty, it is not turned into a unit
+  - kind=`comment`; unit_id is the ID from `cognate:id=` if present
+- docstrings:
+  - The string at the beginning of the body of Module / ClassDef / FunctionDef / AsyncFunctionDef
+  - Markers are taken from the node's start line, end line, or the immediately preceding standalone line
+  - Not turned into a unit if skipped. kind=`docstring`
+- `t()` calls:
+  - Detect `Call` nodes whose function name is `config.i18n.function`
+  - First argument is a string literal → `MessageKeyUsage(key=...)`
+  - Otherwise, or no arguments → `MessageKeyUsage(key=None, dynamic=True)`
+- String literals:
+  - Exclude docstrings, the first argument of `t()`, and f-string child elements
+  - Ordinary strings have kind=`string`
+  - For f-strings (`JoinedStr`), concatenated constant parts are treated as kind=`string` (excluded if empty)
+  - Can be skipped with a marker
+- Structure path:
+  - Scope is `module` plus class/function names joined with dots
+  - docstring is `<scope>/docstring`
+  - Otherwise `<scope>/<kind>/<index>` (ordered by line and column within the same scope and kind)
+- The unit's `text` is the source text as-is (comments are after marker removal)
+
+### 6.3 TypeScript / JavaScript Extraction (`extract_typescript`)
+
+- Lexical scanner (recognizes quotes and comments)
+- Comments: `//`, `/* */`, `/** */` (JSDoc has kind=`docstring`)
+- Technical comment prefixes: `eslint`, `@ts-`, `prettier-ignore`, `ts-ignore`, `istanbul ignore`, `c8 ignore`
+- Marker parsing, skip, and unit_id are the same as in Python
+- Strings: `'...'`, `"..."`, and constant parts of template literals
+- `t()` calls: literal → key, otherwise → dynamic. Declarations of `function t(` are excluded
+- Key strings of `t()` are not turned into units
+- Structure path is `<kind>/<index>` (ordered by line and column)
+- `strip_comments(source)` returns the string with comments replaced by whitespace (for V4)
+
+### 6.4 Template Extraction (Jinja2 / Nunjucks)
+
+- Jinja2 replaces `{{ }}`, `{% %}`, `{# #}` with `__COGNATESYNC_JINJA_<n>__` placeholders (preserving line count)
+- Nunjucks protects `{{ }}`, `{% %}`, `{# #}` in its own way
+- The shared HTML walker (`TemplateParser`) extracts the following:
+  - Text nodes (kind=`template-text`)
+  - Translatable attributes (kind=`template-attribute`): `title`, `placeholder`, `alt`, `aria-label`
+  - Attribute values are ignored if the visible text is empty after removing markers/placeholders
+- `cognate:skip` (template comment `{# ... #}` / `<!-- ... -->`) suppresses unit creation
+- Structure path: element path + `text[i]` / `attr[name]`, etc.
+- Content of inline `<script>` is unsupported (`unsupported`, kind=`inline-script`)
+- `t()` calls:
+  - Within Jinja/Nunjucks syntax, from `t(...)`: if the first argument is a quoted string, it is a static key (kwargs allowed)
+  - Otherwise it is a dynamic key (`dynamic=True`) and subject to CS-A005
+- The template structure skeleton is generated by `structure_events` (for V4)
+
+### 6.5 Collecting Translation Units (`collect_units`)
+
+Collect the following from L1:
+
+1. Python comments and docstrings (always)
+2. Template text/attributes for which `is_natural_language(unit.text)` is true
+3. Script comments and docstrings when `node-express`
+4. All messages in the source message catalog (`.cognatesync/messages/en.yaml`)
+
+Message units:
+- `kind="message"`, `file=".cognatesync/messages/en.yaml"`, `line=0`
+- `structure_path="message/<key>"`, `message_key=<key>`
+- `source_hash = text_hash(message.text)`
+
+Protected tokens (`protected_tokens`):
+- `{name}` placeholders
+- `__COGNATESYNC_JINJA_<n>__`
+- Backtick code spans `` `...` ``
+- A `Counter` including occurrence counts
+
+Term pairs (`oriented_glossary`):
+- If both `term.source` and `term.target` have the language, return pairs in that direction
+- Reverse-direction definitions are also available
+
+### 6.6 Rematching (`rematch`)
+
+Input: current units (sorted by file, line, kind, structure_path, text) and the existing ledger. The following five stages:
+
+1. **Explicit ID**: if the unit's `explicit_id` is in the ledger, match (duplicate use is ambiguous)
+2. **Message key**: match if exactly one unused entry has a matching `message_key` (multiple → ambiguous)
+3. **Path + structure path**: unused entry with matching `path` and `structure_path`
+4. **Source hash + structure path**: matching `source_hash` and `structure_path`
+5. **Source hash + kind**: matching `source_hash` and `kind`
+
+No match:
+- Create a new `LedgerUnit`. If ambiguous, status=`review-required`; otherwise `new`
+- ID is `new_id("translation_unit")`
+
+On match:
+- `source_hash` changed: if status is not `new`, set `changed`, and clear `current_translation`
+- Same: if `deleted`, then `translated` when a translation exists, otherwise `new`; `new`/`changed` become `translated` when a translation exists
+- Update `kind`, `path`, `structure_path`, `message_key`, `source_hash`
+
+Finally, existing entries that did not match are set to `deleted` (those already `deleted` stay as they are). The ledger is sorted by ID.
+
+---
+
+## 7. Audit
+
+### 7.1 Execution (`run_audit`)
+
+1. Read config / glossary / source message catalog (empty if the catalog is missing)
+2. Discover source files
+3. Extract Python, templates, and scripts (only for `node-express`)
+4. Apply rules
+5. When `fast=False`, if AGENTS.md exists and the generated block is stale, CS-A006
+6. Sort violations by `(file, line, code)` and unsupported by `(file, line, kind)`
+
+`AuditResult.summary()`: `files_scanned`, `units`, `message_keys`, `violations`, `unsupported`.
+
+### 7.2 Rules
+
+| Code | Name | Condition |
+|---|---|---|
+| `CS-A001` | Hard-coded natural language | kind is `string` / `template-text` / `template-attribute` and the natural-language judgment is true |
+| `CS-A002` | Non-English comment/docstring | kind is `comment` / `docstring` and contains CJK |
+| `CS-A003` | Unresolved message key | static key of `t()` is not in the source catalog |
+| `CS-A004` | Invalid marker | ID of `cognate:id=` is not `cs_<ULID26>` |
+| `CS-A005` | Dynamic message key | key of `t()` is not a literal |
+| `CS-A006` | AGENTS.md is stale | generated block exists and does not match the current config/glossary |
+| `CS-A101` | Unsupported syntax | parse/tokenize/template errors, inline script, etc. |
+
+- Template text/attribute use **strict judgment**; Python/TS `string` uses normal judgment
+- `unsupported` is `ExitCode.UNSUPPORTED` (3); violations are `ExitCode.AUDIT_VIOLATION` (4)
+
+### 7.3 Natural Language Detection (`is_natural_language`)
+
+Input `text`:
+1. If empty after strip, False
+2. If it contains CJK, True
+3. If URL (`scheme://...`), MIME (`type/subtype`), or a leading SQL keyword, False
+4. If it starts with `/`, `./`, `../`, `~/`, or `\`, False
+5. Build the string with Jinja placeholders (`__COGNATESYNC_JINJA_n__`) removed
+6. Build `stripped` with `{name}` placeholders removed. If empty, False
+7. **strict**: True if `stripped` contains two or more Latin letters (single-character symbols B/W are allowed)
+8. If Jinja placeholders are present and `stripped` contains two or more Latin letters, True
+9. If `{name}` placeholders are present and `stripped` contains two or more Latin letters, True
+10. If MIME or `name=value` format, False
+11. If there is no whitespace: True if it ends with `.!?` and contains Latin letters
+12. Otherwise: True if there is at least one English word of two or more characters
+
+SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH / PRAGMA / VACUUM / ATTACH / DETACH / BEGIN / COMMIT / ROLLBACK / SAVEPOINT / RELEASE / EXPLAIN / REINDEX / ANALYZE / VALUES / REPLACE / TRUNCATE / SET / SHOW / DESCRIBE / USE / CALL / GRANT / REVOKE.
+
+### 7.4 Markers
+
+- `cognate:skip` — do not make that unit a target of translation or audit
+- `cognate:translate` — make an ambiguous string a translation target (for unit creation judgment)
+- `cognate:id=cs_<ULID26>` — explicitly specify the Translation Unit ID
+- Format: `cognate\s*:\s*(skip|translate|id\s*=\s*([A-Za-z0-9_]+))`
+- A comment on the same line and a standalone-line comment also apply to the node on the following line
+- Invalid IDs produce `MarkerError` → CS-A004
+- In templates, use `{# ... #}` or `<!-- ... -->` comments
+
+### 7.5 AGENTS.md
+
+- Start/end markers: `<!-- cognatesync:rules:start -->` / `<!-- cognatesync:rules:end -->`
+- Contents: localization rules, reference stack, glossary table (English terms and identifiers), marker explanations
+- Includes config_hash / glossary_hash. No timestamp (for reproducibility)
+- In an existing file, only the generated block is replaced; everything else is preserved
+- `--check` checks for a match. `is_stale` is True only when the block exists and does not match
+- If AGENTS.md does not exist, it is not considered stale
+
+---
+
+## 8. Translation Engine (`OpenAICompatibleEngine`)
+
+- Enabled when `translation.engine` is `openai_compatible` / `openai-compatible` / `openai`
+- If `endpoint` does not end with `/chat/completions`, append it
+- Request:
+  - `model`: `translation.model`
+  - `messages`: `[{"role": "user", "content": text}]`
+  - `temperature`: `params.temperature` (default 0)
+  - `max_tokens`: `params.max_tokens` (default 1024)
+  - `stop`: `params.stop` (if present)
+  - `chat_template_kwargs` (when `mode == "plamo_chat_template"`): `target_lang`, `source_lang`, `context` (if the request has context), `glossary` (if present), `form` (if present)
+- API key: the environment variable named by `api_key_env`. Error if not set
+- HTTP header: `Authorization: Bearer <key>` (if a key exists)
+- Timeout: `params.timeout` (default 600 seconds)
+- When `finish_reason == "length"`, retry once with `max_tokens` doubled
+- `finish_reason != "stop"` is an error
+- `config_hash()` is `translation_config_hash(config)` (SHA-256 of canonical JSON)
+- Exceptions are `TranslationError` (exit code 6 in the CLI)
+
+---
+
+## 9. Mirror (L2)
+
+### 9.1 Execution Conditions
+
+- `language` is in `config.target_langs`
+- Audit (`run_audit`, fast=False) has violations 0 / unsupported 0. If not, `AuditBlockedError`
+
+### 9.2 Process
+
+1. Collect translation target units (`collect_units`)
+2. Rematch with the ledger (`rematch`)
+3. Get term pairs (`oriented_glossary`)
+4. Read overrides (`overrides/<lang>.yaml`) and the target-language catalog
+5. Build a dictionary of messages with `status == approved` from the target-language catalog
+6. For each unit, determine the translation in the following priority:
+   1. **Override** (unit ID match) — protected token validation, status=`approved`, origin=`override`/`hit`, `overridden++`
+   2. **Approved message catalog** (message unit and approved) — protected token validation, status=`approved`, origin=`message-catalog`/`hit`, `catalog_approved++`
+   3. **Existing translation** (translation in the same language in the ledger) — reuse, `reused++`
+   4. **Engine translation** — protected token validation, status=`translated`, origin=`engine`, `translated++`
+   - Units with status `review-required` are skipped and `review_required++`
+7. Save the ledger
+8. Write out the target-language catalog (in the key order of the source catalog, only entries that have translations; status is approved if approved, otherwise draft)
+9. Generate the L2 tree:
+   - Copy L1 (excluded directories. `node-express` retains `node_modules`)
+   - Apply comments/docstrings/strings with `apply_python_translations` / `apply_typescript_translations`
+   - Apply templates with `apply_template_translations`
+   - Generate `locales/<lang>.json` (`{"messages": [{"key", "text"}]}`)
+   - Generate `.cognatesync/mirror/units.json` (snapshot of the ledger)
+10. Result: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved)`
+
+### 9.3 Protected Token Validation
+
+`validate_translation(source, translation)` raises `TranslationError` if the `protected_tokens` counters do not match. Targets are `{name}`, Jinja placeholders, and backtick code spans.
+
+### 9.4 Default Paths and Constraints
+
+- L2 default: `workspace.root.parent / f"{workspace.root.name}-{language}-mirror"`
+- Error if the output destination is the same as the L1 root
+- CLI/server save a `mirror-<lang>.json` report
+
+### 9.5 Resolving review-required
+
+- Save an override or approve in the Web admin screen's "Translation Units"
+- Or add an approved entry to the target-language catalog
+- Running `mirror` again prioritizes overrides/approved entries
+
+---
+
+## 10. Verification (V0–V8)
+
+`run_verify(workspace, language, mirror_path=None, suite="predeploy", deploy_path=None)` returns a `VerifyReport`.
+
+### V0: Asset integrity (`asset integrity`)
+
+- config / glossary / source catalog / target catalog / ledger can be loaded
+- Ledger's `project_id` matches config
+- Ledger's `message_key` exists in the source catalog
+- Mirror directory exists
+- Mirror has `locales/<lang>.json`
+- Fails if the source catalog is non-empty and the target catalog is empty
+
+### V1: Translation coverage (`translation coverage`)
+
+- Fast audit (`fast=True`) has no violations / unsupported
+- For all units, status is `translated` or `approved`, and the translation in the target language is non-empty
+- `review-required` fails
+- All keys in the source catalog have non-empty translations in the target catalog
+- Extra keys in the target catalog fail
+
+### V2: Protected tokens (`placeholder protection`)
+
+- For all units whose translation is in the target language, `protected_tokens` matches the source
+
+### V3: Glossary consistency (`glossary consistency`)
+
+- For term pairs (source → target), if the unit's source text contains the source term (case-insensitive), the translation must contain the target term
+
+### V4: Structural equivalence (`structural equivalence`)
+
+- Python: compare the AST from `ast.parse`. Module/class/function leading docstrings are normalized to `<DOCSTRING>`
+- Templates: compare template structure events
+- Scripts (`node-express`): code matches after `strip_comments`
+- Fails if a file is missing in the mirror, on parse errors, or on structural mismatch
+
+### V5: Build and tests (`build and tests`)
+
+- Run `checks.v5_commands` in L1 (`COGNATESYNC_LANG=source_lang`) and L2 (`COGNATESYNC_LANG=language`)
+- Each command runs in the shell, timeout 600 seconds, `PYTHONDONTWRITEBYTECODE=1` set by default
+- Fails if commands are not configured
+
+### V6: Japanese GUI (`Japanese GUI`)
+
+- `_gui_errors(language, mirror, config, "V6(L2)")`:
+  - If `v6_commands` is present, run it (`COGNATESYNC_LANG=language`)
+  - If neither `v6_commands` nor `v6_browser` is present, fail
+  - If `v6_browser` is present, perform a real browser check
+- Browser check:
+  - Start the server command in the shell (cwd = mirror, `COGNATESYNC_LANG` set)
+  - Poll for up to `timeout_seconds` until the URL responds (<500)
+  - Open the URL with Playwright Chromium (headless, `executable_path` optional) and wait for `networkidle`
+  - Each `expect_text` string must be included in the HTML
+  - The HTML must contain Japanese (CJK)
+  - On exit, send SIGTERM to the server's process group (kill if necessary)
+
+### V7: Deployment integrity (`deployment integrity`)
+
+- L3 directory exists
+- `.cognatesync` does not exist in L3
+- `cognate:id=` tracking annotations do not remain in L3 source (including templates)
+- `cognatesync-manifest.json` exists and is valid
+  - `project_id` / `language` match
+  - `checks` includes V0–V6
+- Run `v5_commands` in L3 (`COGNATESYNC_LANG=language`)
+- Run GUI checks (`v6_commands` / `v6_browser`) in L3
+
+### V8: Provenance and reproducibility (`provenance and reproducibility`)
+
+- Workspace `.cognatesync/manifest.json` exists and is valid
+- `project_id` / `language` match
+- `source_hash` matches the current L1 source tree hash
+- `glossary_hash` matches the current glossary
+- `translation_engine.configuration_hash` matches the current translation settings
+- `translation_memory_version` matches the current ledger hash
+- `generated_at` is ISO-8601
+- `checks` includes V0–V8
+- `generator_version` is non-empty
+
+### Suites and Reports
+
+- `suite="predeploy"`: V0–V6
+- `suite="deploy"`: V7–V8
+- `suite="all"`: all
+- The CLI saves `verify-<lang>-predeploy.json` / `verify-<lang>-deploy.json`
+- Verification failure exit code 5
+
+---
+
+## 11. Package (L3) and Manifest
+
+### 11.1 Process (`run_package`)
+
+1. `language` is in `target_langs`
+2. Determine the L2 path (default `../<root.name>-<lang>-mirror`)
+3. **Re-verify V0–V6** and save `verify-<lang>-predeploy.json`
+4. If it fails, `PackageBlockedError(stage="predeploy")` (exit code 5)
+5. Determine the L3 output destination (default `../<root.name>-<lang>-deploy`). Error if same as the L1 root
+6. Delete the existing L3 and copy L2 (excluded directories. `node-express` retains `node_modules`)
+7. Remove `cognate:id=` tracking annotations from L3 `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2`
+8. Generate the manifest:
+   - `manifest_id = man_<ULID26>`
+   - `source_commit = git HEAD` (null if absent)
+   - `source_hash = source_tree_hash(workspace)`
+   - `glossary_hash`
+   - `translation_memory_version = ledger_hash`
+   - `translation_engine = {name: model or engine, version: model or "", configuration_hash}`
+   - `generator_version = __version__`
+   - `checks = ["V0", ..., "V8"]`
+   - `generated_at = UTC ISO-8601`
+9. Write the manifest to `.cognatesync/manifest.json` and `cognatesync-manifest.json` (L3)
+10. **Run V7–V8** and save `verify-<lang>-deploy.json`
+11. Remove L3 caches (`.pytest_cache` / `__pycache__` / `.ruff_cache` / `.mypy_cache`)
+12. If it fails, `PackageBlockedError(stage="deploy")`
+13. Save `package-<lang>.json` (`{language, deploy, manifest}`)
+
+### 11.2 Important Points
+
+- Do not include `.cognatesync` in L3
+- `cognatesync-manifest.json` is required in L3
+- `package` does not generate L3 unless V0–V6 pass (P7 gate)
+- Tracking annotations are removed from `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2` (currently `.njk` is not a removal target)
+
+---
+
+## 12. Gate (`cognatesync gate`)
+
+### `--stage precommit` (default)
+
+- Fast audit (`run_audit(workspace, fast=True)`) only
+- Exit code is the audit result (0 / 3 / 4)
+
+### `--stage full`
+
+1. If target languages are empty, input error (2)
+2. Audit (fast=False). If there are violations/unsupported, exit with that exit code
+3. Run mirror (`target_langs[0]`). `TranslationError` is exit code 6
+4. Run V0–V6 and save `verify-<lang>-predeploy.json`
+5. 0 if passed, 5 if failed. The summary includes `package_eligible`
+- Does not generate L3 itself (`package` handles it)
+
+---
+
+## 13. spec Command
+
+### 13.1 Process (`run_spec`)
+
+- Input: Japanese Markdown
+- `source_lang` is the argument `language` or `config.target_langs[0]` (default `ja`)
+- Translation direction: specification language (`ja`) → source language (`en`)
+- Engine: `create_engine(config.translation)` (replaceable via argument)
+- Term pairs: `oriented_glossary(glossary, source_lang, target_lang)`
+- Translation function:
+  - If the text contains no CJK, return it as-is
+  - If it does, request the engine with `kind` (`document` / `message`)
+  - If the set of `{name}` placeholders changes, `TranslationError`
+- Markdown conversion (`_translate_markdown`):
+  - Keep code fences (triple backticks) as-is
+  - Translate headings, list items, and paragraphs
+  - **Do not translate inline code (backticks); preserve it** (`_translate_preserving_code`)
+  - Count blocks
+
+### 13.2 Message Extraction
+
+- Target quotes: 「」、『』、“” (backticks excluded)
+- Only those containing CJK
+- Same text only the first time, in order of appearance
+- Registration:
+  - If there is corresponding text in the existing target-language catalog, reuse its key
+  - New entries are assigned in order starting from `spec.message.m001`, skipping existing keys
+  - English text is translated by the engine (`kind="message"`), status=`draft`
+  - Japanese text stays as the source, status=`approved`
+  - Placeholders are registered via `extract_placeholders`
+- `--prune`: remove `spec.message.*` entries from the en/ja catalogs that do not exist in the current specification
+
+### 13.3 Terms (`--terms`)
+
+- YAML is a list under `terms:` or a bare list
+- Each item: `ja`, `en`, `identifier` (optional), `note` (optional)
+- Existing (en, ja) pairs are not added
+- New ones are added as `Term(id=new_id("term"), status="draft")`
+
+### 13.4 Output (`docs/instructions.en.md`)
+
+Required 11 headings:
+
+1. Scope and non-goals
+2. Functional requirements
+3. Screens and navigation
+4. Data model
+5. Application structure
+6. Localization architecture
+7. Message catalog references
+8. Comment and docstring rules
+9. Validation and error handling
+10. Tests and acceptance checks
+11. CognateSync packaging requirements
+
+- `Application structure` / `Tests` add stack-specific content:
+  - `python-flask`: Flask 3 + Jinja2 3 + pytest, app/, app/templates/, tests/, `python -m pytest -q tests`
+  - `node-express`: Express 5 + Nunjucks 3 + TypeScript (strict, nodenext, commonjs), src/, src/templates/, tests/, `tsc -p tsconfig.json`, `node --test`
+  - Test conventions: pass in both en/ja, compare `t("key")`, compare HTML with `markupsafe.escape`, do not depend on differences in 404 response format, Nunjucks empty-array truthiness (`items|length > 0`), `data-testid` and JSON state API
+- In `Message catalog references`, list `- \`<key>\`: <English text>`
+
+### 13.5 Results and Exit Codes
+
+- `SpecResult`: `output_path`, `translated_blocks`, `messages_added`, `terms_added`, `pruned`, `pruned_keys`, `messages`, `terms`
+- CLI summary: `output`, `translated_blocks`, `messages_added`, `terms_added`, `pruned`
+- `TranslationError` → 6, `ValidationError` / `OSError` / `ValueError` → 2
+
+---
+
+## 14. CLI Reference
+
+### 14.1 Command List
+
+| Command | Main options | Purpose |
+|---|---|---|
+| `init` | `--stack python-flask|node-express`, `--name`, `--hooks`, `--json` | Initialize workspace. Create config / glossary / en and ja catalogs. `--hooks` installs `cognatesync gate --stage precommit` as a git pre-commit hook |
+| `spec` | `--input`, `--out`, `--terms`, `--lang`, `--prune`, `--json` | Japanese specification → English instructions; register messages and terms |
+| `rules` | `--out`, `--stdout`, `--check`, `--json` | Generate, display, and check AGENTS.md |
+| `audit` | `--json`, `--fast` | Audit. `--fast` skips the AGENTS.md check |
+| `gate` | `--stage precommit|full`, `--json` | Gate |
+| `glossary lookup` | query, `--json` | Term lookup (partial match on source / target / identifier, case-insensitive) |
+| `glossary add-term` | `--en`, `--ja`, `--identifier`, `--note`, `--status`, `--json` | Add a term |
+| `glossary add-message` | `--key`, `--text`, `--status`, `--json` | Add a message to the source catalog (error if the key exists) |
+| `glossary list` | `--json` | List terms and source messages |
+| `glossary extract` | `--json` | Report used / unresolved / unused / dynamic keys |
+| `status` | `--json` | Settings, languages, term count, message count |
+| `mirror` | `--lang`, `--out`, `--json` | Generate L2 |
+| `verify` | `--lang`, `--mirror`, `--suite predeploy|deploy|all`, `--deploy`, `--json` | Verification |
+| `package` | `--lang`, `--mirror`, `--out`, `--json` | Generate L3 |
+| `report` | `--json` | List manifests and reports |
+| `serve` | `--host` (default 127.0.0.1), `--port` (default 8000), `--token` | REST API + Web admin UI |
+| `job list` | `--limit`, `--status`, `--json` | List jobs |
+| `job status <id>` | `--json` | Job status |
+| `mcp` | — | stdio MCP server |
+| `--version` | — | Show version |
+
+### 14.2 JSON Output
+
+Structure of `make_result`:
+
+```json
+{
+  "schema_version": 1,
+  "command": "audit",
+  "status": "ok | violation | failed | unsupported | error | blocked",
+  "exit_code": 0,
+  "summary": {},
+  "violations": [],
+  "unsupported": [],
+  "data": {}
+}
+```
+
+- `data` is included depending on the command (it may not be included)
+- `violations` / `unsupported` dump models
+
+### 14.3 Exit Codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | General error |
+| 2 | Input/config error |
+| 3 | Unsupported syntax |
+| 4 | Audit violation |
+| 5 | Verification failure |
+| 6 | Translation engine failure |
+| 7 | Job control error |
+
+### 14.4 Workspace Discovery
+
+- The CLI uses `Workspace.discover()` to look for `.cognatesync/config.yaml` from the current directory up to the parent directories
+- Error if not found
+
+---
+
+## 15. Server (REST API / Web Admin UI / Jobs)
+
+### 15.1 Startup
+
+- `create_app(workspace, token=None, start_worker=True)`
+- `serve` command: host default `127.0.0.1`, port default `8000`
+- Token is `--token` or `COGNATESYNC_SERVER_TOKEN`
+- The job worker is single-threaded (default polling 0.5 seconds)
+- On startup, jobs left in `running` are recovered to `failed`
+
+### 15.2 Authentication
+
+- If a token is set, `/v1/*` (except `/v1/health`) requires `Authorization: Bearer <token>`
+- Mismatch → 401
+- **Web screens (`/`, `/web/*`) are not subject to authentication** (assumes localhost use)
+
+### 15.3 REST API
+
+| Method | Path | Content |
+|---|---|---|
+| GET | `/v1/health` | `{status: "ok", version}` (no authentication) |
+| GET | `/v1/project` | config, term count, message count, unit status counts, manifest |
+| GET | `/v1/assets/glossary` | Dump of the glossary |
+| GET | `/v1/assets/messages?lang=` | Dump of the message catalog (defaults to the source language) |
+| GET | `/v1/units` | List of ledger units |
+| GET | `/v1/reports` | List of report file names |
+| GET | `/v1/reports/{name}` | Report JSON |
+| GET | `/v1/manifest` | Manifest JSON (404 if absent) |
+| POST | `/v1/jobs` | Create a job (202). Body `{type, language?, params?, idempotency_key?}` |
+| GET | `/v1/jobs?limit=&status=` | List of jobs |
+| GET | `/v1/jobs/{id}` | Job details |
+| POST | `/v1/jobs/{id}/cancel` | Cancel (queued only). 404 / 409 |
+
+- OpenAPI: `/docs`, `/openapi.json`
+
+### 15.4 Jobs
+
+- Storage: `.cognatesync/jobs.db` (SQLite, WAL)
+- Table `jobs`: `id`, `type`, `status`, `language`, `params`, `summary`, `error`, `idempotency_key`, `created_at`, `started_at`, `finished_at`
+- Types: `audit` / `mirror` / `verify` / `package`
+- Statuses: `queued` / `running` / `succeeded` / `failed` / `unsupported` / `review-required` / `canceled`
+- `idempotency_key` is unique. If it already exists, return that job
+- `claim_next` uses `BEGIN IMMEDIATE` to move the oldest queued job to running
+- Cancellation is only for queued jobs
+- Execution:
+  - `audit`: audit (fast=False). success/failure/unsupported; summary is the audit summary
+  - `mirror`: mirror. Audit block is failed/unsupported; `TranslationError` is failed + error; summary includes language, path, translated/reused/review_required/overridden/catalog_approved. Saves `mirror-<lang>.json`. If `review_required > 0`, status=`review-required`
+  - `verify`: `params.suite` (default `predeploy`), `params.mirror` / `params.deploy` optional. Saves `verify-<lang>-<suite>.json`. Checks summary. succeeded if passed, failed if not
+  - `package`: `params.mirror` / `params.out` optional. `PackageBlockedError` is failed + stage/checks. On success, deploy path and manifest_id
+- The worker catches exceptions and sets `failed`, putting `ExceptionType: message` in `error`
+
+### 15.5 Web Admin UI (Japanese)
+
+| Path | Screen | Content |
+|---|---|---|
+| `/` | Overview | Project information, term count, message count, unit statuses, manifest, recent jobs, run buttons for `audit` / `mirror` / `verify` / `package` |
+| `/web/jobs` | Jobs | List (up to 100), submit via the type/language form, status/time/error |
+| `/web/jobs/{id}` | Job details | Parameters and result summary |
+| `/web/units` | Translation units | List, translation textarea and "Save override", "Approve" if a translation exists |
+| `/web/assets` | Bilingual assets | View glossary and message catalogs (en/ja) |
+| `/web/reports` | Reports | Report check results (PASS/FAIL) and details |
+
+- Saving an override upserts to `.cognatesync/overrides/<lang>.yaml` and sets the ledger status to `approved`
+- Approving sets the ledger status to `approved` (a translation is required)
+- The Web screen cannot edit config / terms / catalogs, run spec, or cancel jobs
+
+---
+
+## 16. MCP Agent Mode
+
+- Run: `cognatesync mcp` or `cognatesync-mcp` (stdio)
+- Finds the workspace from cwd with `Workspace.discover()`
+- Responses are English only. Does not return Japanese assets or secrets
+- Server name: `cognatesync`
+
+### Tools
+
+| Tool | Arguments | Return value |
+|---|---|---|
+| `session_start` | `project_id?` | `project_id`, `name`, `reference_stack`, `workspace_root`, `allowed_paths`, `message_function`, `catalog_dir`, `glossary` (English terms and identifiers), `rules` (AGENTS.md block). ID mismatch → `{error}` |
+| `lookup_term` | `query`, `context?` | `query`, `matches` (English terms, identifiers, status) |
+| `classify_string` | `text`, `kind?` | `text`, `classification` (`translate` / `skip` / `review-required`), `reason` |
+| `register_ui_string` | `text`, `key`, `purpose?` | `status`, `key`, `text`, `placeholders`. Invalid key, CJK, or duplicate → `{status: error, error}` |
+| `audit_working_tree` | `paths?` | `passed`, `exit_code`, `summary`, `violations`, `unsupported` |
+| `precommit_check` | `files?` | `passed`, `exit_code`, `violations`, `unsupported` (fast) |
+| `report_violations` | `unit_ids?`, `files?` | `violations` (fast, filterable) |
+
+- `classify_string`: empty → skip, CJK → review-required, natural language → translate, otherwise → skip
+- `register_ui_string`: message key format, no CJK, no duplicates. Added to the source catalog as draft
+- `paths` / `files` arguments are currently not used for filtering (audit_working_tree / precommit_check). `report_violations` filters by unit_ids / files
+
+---
+
+## 17. Security and Operations
+
+- API keys are environment variables (`translation.api_key_env`). Do not write them in config
+- MCP responses are English only and do not return Japanese assets or secrets
+- The Web screen has no authentication. Start it on `127.0.0.1` and use it via an SSH tunnel, etc. When exposing it, use a reverse proxy for authentication and TLS
+- `--token` / `COGNATESYNC_SERVER_TOKEN` apply only to `/v1`
+- Do not edit L2 / L3 by hand
+- Do not include `.cognatesync` in L3
+- Update the ledger, overrides, and catalogs via the CLI / Web screen
+- Jobs use a single worker. On server restart, running jobs become failed
+- Reports, manifests, and jobs.db accumulate under `.cognatesync/`
+
+---
+
+## 18. Tests and Quality
+
+- Tests: **133 passed, 1 skipped** (at time of writing)
+- Test layout: `tests/unit`, `tests/integration`, fixtures `tests/fixtures/sample_l1` (Flask) and `sample_node` (Node)
+- ruff: clean for `src`, `tests`, `experiments`, `e2e`
+- Experiment scripts: `experiments/` (evaluation, M3, realistic)
+- M3 results: 30/30 final completion (100%), pipeline success rate 100%, false pass 0, app-specific core fixes 0, 6 revision scenarios
+- realistic results: 5/5 V0–V8 + 5/5 Playwright E2E, 91 pytest
+- Poker: V0–V8 pass, E2E pass for English L1 and Japanese L3
+- Details: `docs/m3/execution_record.md`, `docs/m3/realistic_e2e_report.md`, `docs/m3/poker_cognatesync_report.md`
+
+---
+
+## 19. Constraints and Known Limitations
+
+- **Reference stack**: only `python-flask` and `node-express`. Other frameworks/languages are unsupported (requires adding extraction adapters)
+- **Source language**: English only. Target languages can be configured, but the reference stack's runtime catalog uses the `locales/<lang>.json` format
+- **Inline scripts**: `<script>` inside templates is unsupported (CS-A101)
+- **python-flask scripts**: `.js` / `.ts` are not scanned (client-side JS text is not translated)
+- **Template strict audit**: bare text containing two or more Latin letters is CS-A001 (intended specification). Single-character symbols are allowed
+- **Python/TS natural language judgment**: single-word strings are not detected (heuristic). Templates are detected strictly
+- **Translation engine**: OpenAI-compatible API only. Supports `plamo_chat_template` for PLaMo 3 Translate
+- **Template t() keys**: detects static keys (quoted string first argument, including with kwargs) and dynamic keys. Complex expressions in templates are out of scope
+- **V6 browser check**: only CJK presence and `expect_text`. E2E with operations must be added to `v6_commands`
+- **`.njk` tracking annotation removal**: package annotation removal targets `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2`. If `cognate:id=` is placed in `.njk`, it is detected by V7
+- **Web screen**: no authentication; cannot edit config / terms / catalogs, run spec, or cancel jobs
+- **Server**: 1 workspace, 1 worker. Jobs accumulate in the queue
+- **Human review**: translation approval is not enforced automatically (`review-required` fails V1)
+- **Stale message keys**: can be removed with `spec --prune`. Extra keys in the target catalog are detected by V1
+- **Windows (Docker) reproduction confirmation**: confirmed in a Linux environment. Windows-side confirmation is separate
+- **D5 (human translation quality evaluation)**: automated criteria only. Human evaluation not performed
+
+---
+
+## 20. Appendix
+
+### 20.1 Example config.yaml
+
+```yaml
+schema_version: 1
+project_id: proj_01JQ8Z6K7M9N2P3Q4R5S6T7V8W
+name: sample-inventory
+source_lang: en
+target_langs:
+  - ja
+reference_stack: python-flask
+i18n:
+  function: t
+  catalog_dir: locales
+translation:
+  engine: openai_compatible
+  endpoint: http://192.0.2.20:1234/v1
+  model: plamo-3-translate-31b-MLX-4bit
+  api_key_env: PLAMO_API_KEY
+  params:
+    mode: plamo_chat_template
+    temperature: 0
+    max_tokens: 1024
+    stop:
+      - "<|plamo:tag|>"
+      - "<|plamo:bos|>"
+checks:
+  v5_commands:
+    - python -m pytest -q tests
+  v6_commands:
+    - python -m pytest -q tests/test_gui.py
+  v6_browser:
+    command: python -m flask --app app run --port 5055
+    url: http://127.0.0.1:5055/
+    expect_text: []
+    timeout_seconds: 30
+    executable_path: /usr/bin/google-chrome
+```
+
+### 20.2 Example manifest
+
+```json
+{
+  "schema_version": 1,
+  "manifest_id": "man_01MA88W90021HJ923TEBPHNXXP",
+  "project_id": "proj_01MA85YGWRZS9ET52RZJ66Z9K7",
+  "source_commit": null,
+  "source_hash": "sha256:...",
+  "language": "ja",
+  "glossary_hash": "sha256:...",
+  "translation_memory_version": "sha256:...",
+  "translation_engine": {
+    "name": "plamo-3-translate-31b-MLX-4bit",
+    "version": "plamo-3-translate-31b-MLX-4bit",
+    "configuration_hash": "sha256:..."
+  },
+  "generator_version": "0.1.0",
+  "checks": ["V0", "V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8"],
+  "generated_at": "2026-12-20T07:42:00+00:00"
+}
+```
+
+### 20.3 Example audit result (JSON)
+
+```json
+{
+  "schema_version": 1,
+  "command": "audit",
+  "status": "violation",
+  "exit_code": 4,
+  "summary": {
+    "files_scanned": 6,
+    "units": 126,
+    "message_keys": 18,
+    "violations": 1,
+    "unsupported": 0
+  },
+  "violations": [
+    {
+      "code": "CS-A001",
+      "file": "app/templates/index.html",
+      "line": 10,
+      "kind": "template-text",
+      "message": "hard-coded natural-language text",
+      "suggestion": "Move the text to the message catalog and use t(\"key\").",
+      "unit_id": null
+    }
+  ],
+  "unsupported": []
+}
+```
+
+### 20.4 Markers
+
+| Location | Format |
+|---|---|
+| Python | `# cognate:skip` / `# cognate:translate` / `# cognate:id=cs_<ULID26>` |
+| TS/JS | `// cognate:skip` / `/* cognate:skip */` / `// cognate:translate` / `// cognate:id=cs_<ULID26>` |
+| Jinja2/Nunjucks | `{# cognate:skip #}` / `{# cognate:translate #}` / `{# cognate:id=cs_<ULID26> #}` |
+| HTML template | `<!-- cognate:skip -->`, etc. |
+
+### 20.5 Default Output Paths
+
+- L2: `../<root.name>-<lang>-mirror/`
+- L3: `../<root.name>-<lang>-deploy/`
+- Reports: `.cognatesync/reports/`
+- Manifest: `.cognatesync/manifest.json`, and `cognatesync-manifest.json` in L3
+- AGENTS.md: `AGENTS.md` at the root
+- spec output: `docs/instructions.en.md`
+- Job DB: `.cognatesync/jobs.db`
+
+### 20.6 Commit History (Main Ones)
+
+| Commit | Content |
+|---|---|
+| `e85453e` | M1-A: core, CLI skeleton, AGENTS.md, local gate |
+| `867ea3e` | M1-B: translation engine, ledger, mirror, V0–V8, package, manifest |
+| `e384aa4` | M1-C: Node.js reference stack, engine evaluation |
+| `d7518f0` | M2: local server, MCP, Web console |
+| `f9e7393` | M2 remaining items: spec, override/approval UI, Docker, Playwright V6 |
+| `94b857e` | M3 preparation: 30 cases, 15 specifications, procedure, statistics and case scripts |
+| `7d29d7c` | M3 execution: 30 case results, L1 apps, revision scenarios, general fixes |
+| `9aca0b8` | realistic trials: 5 apps, specifications, pipeline + E2E results |
+| `b0bac30` | P1/P2 improvements: audit strengthening, spec code protection, testability, `spec --prune` |
+| `5213889` | Poker: specification, playable L1/L3, reviewed Japanese translations, bilingual E2E |
+| `f67182f` | Development report |
+| `9d80ecc` | User guide |
+
+### 20.7 References
+
+- `docs/plan/CognateSync仕様案_20261220.md`: design specification
+- `docs/plan/CognateSyncアーキテクチャ検討_20261215.md`: architecture
+- `docs/plan/CognateSync開発報告書_20261220.md`: development report
+- `docs/plan/CognateSync利用ガイド_20261220.md`: user guide
+- `docs/m3/execution_record.md`: M3 execution record
+- `docs/m3/realistic_e2e_report.md`: realistic trials
+- `docs/m3/poker_cognatesync_report.md`: poker implementation
+- `docs/m3/p1_p2_improvements.md`: P1/P2 improvements
