@@ -418,6 +418,8 @@ On match:
 
 Finally, existing entries that did not match are set to `deleted` (those already `deleted` stay as they are). The ledger is sorted by ID.
 
+The implementation indexes unused entries by `id`, `message_key`, `(path, structure_path)`, `(source_hash, structure_path)`, and `(source_hash, kind)`, making candidate lookup average O(1). Matched entries are removed from every index. Overall complexity, including sorting units and the ledger, is O(N log N).
+
 ---
 
 ## 7. Audit

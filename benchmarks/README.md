@@ -16,4 +16,18 @@ The script creates a temporary workspace with one Python source file and
 implementation with the pruned discovery implementation. The default target is
 under 0.1 seconds for the pruned scan.
 
+## PR-02 rematch indexing
+
+```sh
+python benchmarks/bench_rematch.py \
+  --units 4000 \
+  --runs 5 \
+  --scaling \
+  --json-out benchmarks/results/2026-12-20/pr-02.json
+```
+
+The script compares the pre-PR-02 O(N^2) rematch with the indexed
+implementation on a synthetic ledger. The target is under 0.2 seconds for
+4,000 units and a doubling ratio below 2.5 for 2,000 to 4,000 units.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

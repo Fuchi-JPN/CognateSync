@@ -1,0 +1,150 @@
+{
+  "benchmark": "pr-02-rematch",
+  "dataset": "synthetic_rematch",
+  "generated_at": "2026-12-20T17:44:33.303880+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "parameters": {
+    "units": 4000,
+    "runs": 5,
+    "scaling": true
+  },
+  "target": {
+    "units": 4000,
+    "naive_median_seconds": 1.425497,
+    "naive_runs_seconds": [
+      1.487582,
+      1.368519,
+      1.425497,
+      1.446832,
+      1.381395
+    ],
+    "indexed_median_seconds": 0.089578,
+    "indexed_runs_seconds": [
+      0.110816,
+      0.089578,
+      0.082776,
+      0.096362,
+      0.072134
+    ],
+    "naive_assignments": 4000,
+    "indexed_assignments": 4000
+  },
+  "scaling": [
+    {
+      "units": 250,
+      "naive_median_seconds": 0.004961,
+      "naive_runs_seconds": [
+        0.006949,
+        0.01184,
+        0.004865,
+        0.004798,
+        0.004961
+      ],
+      "indexed_median_seconds": 0.003809,
+      "indexed_runs_seconds": [
+        0.006748,
+        0.003875,
+        0.002708,
+        0.002763,
+        0.003809
+      ],
+      "naive_assignments": 250,
+      "indexed_assignments": 250
+    },
+    {
+      "units": 500,
+      "naive_median_seconds": 0.036196,
+      "naive_runs_seconds": [
+        0.017871,
+        0.034478,
+        0.036358,
+        0.036196,
+        0.037192
+      ],
+      "indexed_median_seconds": 0.014129,
+      "indexed_runs_seconds": [
+        0.012741,
+        0.014356,
+        0.014129,
+        0.014295,
+        0.005453
+      ],
+      "naive_assignments": 500,
+      "indexed_assignments": 500
+    },
+    {
+      "units": 1000,
+      "naive_median_seconds": 0.094356,
+      "naive_runs_seconds": [
+        0.066507,
+        0.117933,
+        0.113622,
+        0.092716,
+        0.094356
+      ],
+      "indexed_median_seconds": 0.027493,
+      "indexed_runs_seconds": [
+        0.027493,
+        0.028784,
+        0.011961,
+        0.028497,
+        0.012743
+      ],
+      "naive_assignments": 1000,
+      "indexed_assignments": 1000
+    },
+    {
+      "units": 2000,
+      "naive_median_seconds": 0.383975,
+      "naive_runs_seconds": [
+        0.397431,
+        0.360835,
+        0.383975,
+        0.363541,
+        0.421826
+      ],
+      "indexed_median_seconds": 0.043981,
+      "indexed_runs_seconds": [
+        0.057396,
+        0.040182,
+        0.056402,
+        0.028578,
+        0.043981
+      ],
+      "naive_assignments": 2000,
+      "indexed_assignments": 2000
+    },
+    {
+      "units": 4000,
+      "naive_median_seconds": 1.431071,
+      "naive_runs_seconds": [
+        1.439706,
+        1.414458,
+        1.482634,
+        1.431071,
+        1.35191
+      ],
+      "indexed_median_seconds": 0.098076,
+      "indexed_runs_seconds": [
+        0.098076,
+        0.072871,
+        0.11267,
+        0.110462,
+        0.054366
+      ],
+      "naive_assignments": 4000,
+      "indexed_assignments": 4000
+    }
+  ],
+  "doubling_ratio_2000_to_4000": 2.23,
+  "acceptance": {
+    "target_seconds": 0.2,
+    "met": true,
+    "doubling_ratio_target": 2.5,
+    "doubling_ratio_met": true
+  }
+}

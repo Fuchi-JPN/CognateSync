@@ -124,3 +124,124 @@ def test_explicit_id_match() -> None:
     entry2 = second.assignments[0][1]
     assert entry2.id == entry.id
     assert entry2.status == "changed"
+
+
+def test_matched_entry_is_removed_from_source_kind_index() -> None:
+    first = rematch(
+        [
+            make_unit(file="app/a.py", structure_path="module/comment/0", text="Same"),
+            make_unit(file="app/b.py", structure_path="module/comment/1", text="Same"),
+        ],
+        Ledger(project_id=PROJECT),
+        PROJECT,
+    )
+    entries = {entry.path: entry for entry in first.ledger.units}
+
+    second = rematch(
+        [
+            make_unit(file="app/a.py", structure_path="module/comment/0", text="Same"),
+            make_unit(file="app/c.py", structure_path="module/comment/9", text="Same"),
+        ],
+        first.ledger,
+        PROJECT,
+    )
+    assert second.assignments[0][1].id == entries["app/a.py"].id
+    assert second.assignments[1][1].id == entries["app/b.py"].id
+    assert second.assignments[1][1].path == "app/c.py"
+
+
+def test_explicit_id_match_removes_message_key_candidate() -> None:
+    first = rematch(
+        [
+            make_unit(
+                kind="message",
+                file=".cognatesync/messages/en.yaml",
+                line=0,
+                text="Title",
+                structure_path="message/inventory.title",
+                message_key="inventory.title",
+            ),
+            make_unit(
+                kind="message",
+                file=".cognatesync/messages/en.yaml",
+                line=0,
+                text="Title 2",
+                structure_path="message/inventory.title.2",
+                message_key="inventory.title",
+            ),
+        ],
+        Ledger(project_id=PROJECT),
+        PROJECT,
+    )
+    entry_by_structure = {
+        entry.structure_path: entry for entry in first.ledger.units
+    }
+
+    second = rematch(
+        [
+            make_unit(
+                kind="message",
+                file=".cognatesync/messages/en.yaml",
+                line=0,
+                text="Different",
+                structure_path="message/inventory.title",
+                message_key="inventory.title",
+                explicit_id=entry_by_structure["message/inventory.title"].id,
+            ),
+            make_unit(
+                kind="message",
+                file=".cognatesync/messages/en.yaml",
+                line=0,
+                text="Title",
+                structure_path="message/inventory.title.new",
+                message_key="inventory.title",
+            ),
+        ],
+        first.ledger,
+        PROJECT,
+    )
+    assert (
+        second.assignments[0][1].id
+        == entry_by_structure["message/inventory.title"].id
+    )
+    assert (
+        second.assignments[1][1].id
+        == entry_by_structure["message/inventory.title.2"].id
+    )
+
+
+def test_reused_explicit_id_marks_review_required() -> None:
+    first = rematch([make_unit()], Ledger(project_id=PROJECT), PROJECT)
+    entry = first.assignments[0][1]
+    second = rematch(
+        [
+            make_unit(
+                text="A",
+                structure_path="module/comment/1",
+                explicit_id=entry.id,
+            ),
+            make_unit(
+                text="B",
+                structure_path="module/comment/2",
+                explicit_id=entry.id,
+            ),
+        ],
+        first.ledger,
+        PROJECT,
+    )
+    assert second.assignments[0][1].id == entry.id
+    assert second.assignments[1][1].id != entry.id
+    assert second.assignments[1][1].status == "review-required"
+
+
+def test_new_entries_are_not_reused_in_same_run() -> None:
+    outcome = rematch(
+        [
+            make_unit(structure_path="module/comment/0", text="Same"),
+            make_unit(structure_path="module/comment/1", text="Same"),
+        ],
+        Ledger(project_id=PROJECT),
+        PROJECT,
+    )
+    ids = [entry.id for _, entry in outcome.assignments]
+    assert len(set(ids)) == 2
