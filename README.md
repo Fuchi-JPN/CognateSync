@@ -46,6 +46,8 @@ CognateSyncは、この経験から**ライブ翻訳ではなく、確定した�
 
 ![CognateSync アーキテクチャ](cognatesync-arch.png)
 
+SVG 原本: [日本語](docs/plan/cognatesync-arch.svg) / [English](docs/plan/cognatesync-arch-en.svg)
+
 補助面(AGENTS.md・CLI・MCP)は任意、強制面(L1/L2/L3 の物理分離・pre-commit・検証ゲート・終了コード)はエージェント非依存の最終防衛線です。CLI と MCP は同一 core 関数を共用します。
 
 ### 三層の成果物
@@ -256,6 +258,8 @@ Based on this experience, CognateSync moves **from live translation to translati
 ### Architecture
 
 ![CognateSync architecture](cognatesync-arch-en.png)
+
+SVG sources: [Japanese](docs/plan/cognatesync-arch.svg) / [English](docs/plan/cognatesync-arch-en.svg)
 
 The assistive aspect (AGENTS.md, CLI, MCP) is optional; the enforcement aspect (physical L1/L2/L3 separation, pre-commit, verification gate, exit codes) is the agent-independent final defense. The CLI and MCP share the same core functions.
 
