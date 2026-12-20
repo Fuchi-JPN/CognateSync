@@ -42,6 +42,12 @@ CognateSyncは、この経験から**ライブ翻訳ではなく、確定した�
 - **推測で翻訳しない**: 翻訳対象を特定できない場合は、未対応または要確認として明示的に停止します。
 - **品質保証の範囲を限定する**: 翻訳対象の網羅性100%と、翻訳の自然さ・正確さ100%を区別します。
 
+### アーキテクチャ
+
+![CognateSync アーキテクチャ](cognatesync-arch.png)
+
+補助面(AGENTS.md・CLI・MCP)は任意、強制面(L1/L2/L3 の物理分離・pre-commit・検証ゲート・終了コード)はエージェント非依存の最終防衛線です。CLI と MCP は同一 core 関数を共用します。
+
 ### 三層の成果物
 
 | 層 | 役割 | 既定の場所 |
@@ -246,6 +252,12 @@ Based on this experience, CognateSync moves **from live translation to translati
 - **Inspect mechanically**: Check for missing translations, inconsistent IDs, structural changes, placeholder errors, and build and test failures.
 - **Do not guess at translation**: When a translation target cannot be identified, explicitly stop with an "unsupported" or "review required" status.
 - **Limit quality claims**: Distinguish 100% coverage of translation targets from 100% naturalness and accuracy.
+
+### Architecture
+
+![CognateSync architecture](cognatesync-arch-en.png)
+
+The assistive aspect (AGENTS.md, CLI, MCP) is optional; the enforcement aspect (physical L1/L2/L3 separation, pre-commit, verification gate, exit codes) is the agent-independent final defense. The CLI and MCP share the same core functions.
 
 ### Three-layer Deliverables
 
