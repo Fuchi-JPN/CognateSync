@@ -199,6 +199,7 @@ cognatesync serve    # http://127.0.0.1:8000
 | [realistic 試験](docs/m3/realistic_e2e_report.md) / [English](docs/m3/realistic_e2e_report_en.md) | 実用ケース 5 本の結果 |
 | [ポーカー実装](docs/m3/poker_cognatesync_report.md) / [English](docs/m3/poker_cognatesync_report_en.md) | ポーカーゲームの仕様・実装・E2E |
 | [P1/P2 改善](docs/m3/p1_p2_improvements.md) / [English](docs/m3/p1_p2_improvements_en.md) | 監査・spec の改善と回帰結果 |
+| [規模拡大・多様化改善設計メモ](docs/plan/CognateSync_規模拡大・多様化改善設計メモ_20261220.md) / [English](docs/plan/CognateSync_Scale_Diversity_Improvement_Design_Note_20261220.md) | 大規模・多様なソースコードを扱うための改善提案、PR 分割、受け入れ基準、ベンチマーク条件 |
 | [日本語企画書 v0.2](docs/plan/CognateSync企画書_20261213.md) / [English Proposal v0.2](docs/plan/CognateSync_Proposal_20261213.md) | 初期の企画書(設計時点の文書) |
 
 > 主要文書の英語版は各項目の English から参照できます。その他の英語版(旧仕様案、M1 実装計画、M3 試験手順、資料など)は [English](#english) セクションの Additional English Documentation を参照してください。英語版は日本語原本の翻訳であり、日本語原本を正とします。
@@ -426,6 +427,7 @@ A walkthrough with screenshots: from a Japanese specification, implement in Engl
 | [Realistic Trial](docs/m3/realistic_e2e_report_en.md) / [Japanese](docs/m3/realistic_e2e_report.md) | Results of the five realistic cases |
 | [Poker Implementation](docs/m3/poker_cognatesync_report_en.md) / [Japanese](docs/m3/poker_cognatesync_report.md) | Poker specification, implementation, and E2E |
 | [P1/P2 Improvements](docs/m3/p1_p2_improvements_en.md) / [Japanese](docs/m3/p1_p2_improvements.md) | Audit and spec improvements and regression results |
+| [Scale and Diversity Improvement Design Note](docs/plan/CognateSync_Scale_Diversity_Improvement_Design_Note_20261220.md) / [Japanese](docs/plan/CognateSync_規模拡大・多様化改善設計メモ_20261220.md) | Improvement proposals, PR splits, acceptance criteria, and benchmark conditions for handling larger and more diverse source code |
 | [Japanese Proposal v0.2](docs/plan/CognateSync企画書_20261213.md) / [English Proposal v0.2](docs/plan/CognateSync_Proposal_20261213.md) | Initial proposals (design-time documents) |
 
 English documents are translations of the Japanese originals; the Japanese originals remain authoritative.
