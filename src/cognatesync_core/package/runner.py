@@ -96,7 +96,7 @@ def build_manifest(workspace: Workspace, language: str) -> Manifest:
         manifest_id=new_id("manifest"),
         project_id=config.project_id,
         source_commit=git_head(workspace),
-        source_hash=source_tree_hash(workspace),
+        source_hash=source_tree_hash(workspace, config.scan),
         language=language,
         glossary_hash=glossary_hash(glossary),
         translation_memory_version=ledger_hash(ledger),

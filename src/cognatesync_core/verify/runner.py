@@ -213,7 +213,7 @@ def _normalized_ast(source: str) -> str:
 def check_v4(workspace: Workspace, mirror: Path) -> CheckResult:
     errors: list[str] = []
     config = load_config(workspace)
-    python_files, template_files, script_files = discover_source_files(workspace)
+    python_files, template_files, script_files = discover_source_files(workspace, config.scan)
     if config.reference_stack != "node-express":
         script_files = []
     for path in python_files:
@@ -390,7 +390,9 @@ def check_v7(workspace: Workspace, language: str, deploy: Path) -> CheckResult:
         )
     if (deploy / ".cognatesync").exists():
         errors.append(".cognatesync sidecar must not exist in L3")
-    python_files, template_files, script_files = discover_source_files(Workspace(deploy))
+    python_files, template_files, script_files = discover_source_files(
+        Workspace(deploy), config.scan
+    )
     for path in python_files + template_files + script_files:
         text = path.read_text(encoding="utf-8", errors="ignore")
         if _TRACKING_RE.search(text):
@@ -447,7 +449,7 @@ def check_v8(workspace: Workspace, language: str) -> CheckResult:
         errors.append("manifest project_id mismatch")
     if manifest.language != language:
         errors.append("manifest language mismatch")
-    if manifest.source_hash != source_tree_hash(workspace):
+    if manifest.source_hash != source_tree_hash(workspace, config.scan):
         errors.append("manifest source_hash does not match the current L1 tree")
     if manifest.glossary_hash != glossary_hash(glossary):
         errors.append("manifest glossary_hash does not match the current glossary")

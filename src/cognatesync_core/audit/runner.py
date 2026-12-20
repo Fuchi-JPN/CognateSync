@@ -18,30 +18,25 @@ from cognatesync_core.audit.rules import (
     is_natural_language,
 )
 from cognatesync_core.config import load_config
+from cognatesync_core.discovery import (
+    ALWAYS_EXCLUDED_DIRS,
+    DEFAULT_EXCLUDED_DIRS,
+    SkippedFile,
+    scan_source_files,
+)
+from cognatesync_core.discovery import SCRIPT_SUFFIXES as SCRIPT_SUFFIXES
+from cognatesync_core.discovery import TEMPLATE_SUFFIXES as TEMPLATE_SUFFIXES
 from cognatesync_core.extract.base import ExtractionResult
 from cognatesync_core.extract.python_adapter import extract_python
 from cognatesync_core.extract.template_select import extract_template_for_stack
 from cognatesync_core.extract.typescript_adapter import extract_typescript
-from cognatesync_core.models import MessageCatalog, Unsupported, Violation
+from cognatesync_core.models import MessageCatalog, ScanConfig, Unsupported, Violation
 from cognatesync_core.report.schemas import ExitCode
 from cognatesync_core.rules.agents_md import is_stale
 from cognatesync_core.workspace import Workspace
 
-EXCLUDED_DIRS = {
-    ".git",
-    ".cognatesync",
-    ".venv",
-    "venv",
-    "node_modules",
-    "__pycache__",
-    ".pytest_cache",
-    ".ruff_cache",
-    ".mypy_cache",
-    "dist",
-    "build",
-}
-TEMPLATE_SUFFIXES = {".html", ".htm", ".jinja", ".jinja2", ".j2", ".njk"}
-SCRIPT_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
+# Kept for backwards compatibility with callers that imported the old constant.
+EXCLUDED_DIRS = ALWAYS_EXCLUDED_DIRS | DEFAULT_EXCLUDED_DIRS
 
 
 @dataclass
@@ -51,6 +46,7 @@ class AuditResult:
     message_key_count: int = 0
     violations: list[Violation] = field(default_factory=list)
     unsupported: list[Unsupported] = field(default_factory=list)
+    skipped_files: list[SkippedFile] = field(default_factory=list)
 
     def summary(self) -> dict[str, int]:
         return {
@@ -59,29 +55,17 @@ class AuditResult:
             "message_keys": self.message_key_count,
             "violations": len(self.violations),
             "unsupported": len(self.unsupported),
+            "skipped_files": len(self.skipped_files),
         }
 
 
 def discover_source_files(
     workspace: Workspace,
+    scan: ScanConfig | None = None,
 ) -> tuple[list[Path], list[Path], list[Path]]:
     """Return (python_files, template_files, script_files) under the workspace root."""
-    python_files: list[Path] = []
-    template_files: list[Path] = []
-    script_files: list[Path] = []
-    for path in sorted(workspace.root.rglob("*")):
-        if not path.is_file():
-            continue
-        rel_parts = path.relative_to(workspace.root).parts
-        if any(part in EXCLUDED_DIRS for part in rel_parts):
-            continue
-        if path.suffix == ".py":
-            python_files.append(path)
-        elif path.suffix.lower() in TEMPLATE_SUFFIXES:
-            template_files.append(path)
-        elif path.suffix.lower() in SCRIPT_SUFFIXES:
-            script_files.append(path)
-    return python_files, template_files, script_files
+    source_files = scan_source_files(workspace, scan)
+    return source_files.python, source_files.template, source_files.script
 
 
 def _apply_extraction(
@@ -177,10 +161,18 @@ def run_audit(workspace: Workspace, fast: bool = False) -> AuditResult:
         catalog = MessageCatalog(project_id=config.project_id, language=config.source_lang)
     keys = {message.key for message in catalog.messages}
 
-    python_files, template_files, script_files = discover_source_files(workspace)
+    source_files = scan_source_files(workspace, config.scan)
+    python_files, template_files, script_files = (
+        source_files.python,
+        source_files.template,
+        source_files.script,
+    )
     if config.reference_stack != "node-express":
         script_files = []
-    result = AuditResult(files_scanned=len(python_files) + len(template_files) + len(script_files))
+    result = AuditResult(
+        files_scanned=len(python_files) + len(template_files) + len(script_files),
+        skipped_files=source_files.skipped,
+    )
 
     for path in python_files:
         rel = path.relative_to(workspace.root).as_posix()

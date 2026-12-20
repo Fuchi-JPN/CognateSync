@@ -1,0 +1,41 @@
+{
+  "benchmark": "pr-01-discovery",
+  "dataset": "synthetic_discovery",
+  "generated_at": "2026-12-20T14:47:47.829659+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "parameters": {
+    "node_modules_files": 20000,
+    "source_files": 1,
+    "runs": 3
+  },
+  "results": {
+    "naive_rglob": {
+      "median_seconds": 1.879869,
+      "runs_seconds": [
+        1.879869,
+        1.827952,
+        1.996691
+      ],
+      "python_files": 1
+    },
+    "pruned_scan": {
+      "median_seconds": 0.000237,
+      "runs_seconds": [
+        0.000417,
+        0.000237,
+        0.000208
+      ],
+      "python_files": 1
+    }
+  },
+  "target": {
+    "baseline_seconds": 1.901,
+    "target_seconds": 0.1,
+    "met": true,
+    "speedup": 7920.5
+  }
+}
