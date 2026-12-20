@@ -170,7 +170,9 @@ def extract_cmd(as_json: bool) -> None:
     try:
         config = load_config(workspace)
         catalog = load_messages(workspace, config.source_lang)
-        python_files, template_files, script_files = discover_source_files(workspace)
+        python_files, template_files, script_files = discover_source_files(
+            workspace, config.scan
+        )
         if config.reference_stack != "node-express":
             script_files = []
     except (ValidationError, OSError, ValueError) as exc:

@@ -133,6 +133,22 @@ class ChecksConfig(StrictModel):
     v6_browser: BrowserCheckConfig | None = None
 
 
+class ScanConfig(StrictModel):
+    include: list[str] = Field(default_factory=list)
+    exclude: list[str] = Field(default_factory=list)
+    respect_gitignore: bool = True
+    use_default_excludes: bool = True
+    max_file_bytes: int | None = None
+    follow_symlinks: bool = False
+
+    @field_validator("max_file_bytes")
+    @classmethod
+    def _validate_max_file_bytes(cls, value: int | None) -> int | None:
+        if value is not None and value <= 0:
+            raise ValueError("max_file_bytes must be positive")
+        return value
+
+
 class Config(StrictModel):
     schema_version: int = 1
     project_id: str
@@ -143,6 +159,7 @@ class Config(StrictModel):
     i18n: I18nConfig = Field(default_factory=I18nConfig)
     translation: TranslationConfig = Field(default_factory=TranslationConfig)
     checks: ChecksConfig = Field(default_factory=ChecksConfig)
+    scan: ScanConfig = Field(default_factory=ScanConfig)
 
     @field_validator("project_id")
     @classmethod

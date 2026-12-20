@@ -66,7 +66,7 @@ def collect_units(workspace: Workspace) -> list[TranslatableUnit]:
     """Collect comments, docstrings, translatable template nodes, and messages."""
     config = load_config(workspace)
     units: list[TranslatableUnit] = []
-    python_files, template_files, script_files = discover_source_files(workspace)
+    python_files, template_files, script_files = discover_source_files(workspace, config.scan)
     if config.reference_stack != "node-express":
         script_files = []
     for path in python_files:

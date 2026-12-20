@@ -130,8 +130,9 @@ L3(デプロイ):
 
 ### 3.3 除外ディレクトリ
 
-- ソース探索(`discover_source_files`): `.git`、`.cognatesync`、`.venv`、`venv`、`node_modules`、`__pycache__`、`.pytest_cache`、`.ruff_cache`、`.mypy_cache`、`dist`、`build`
-- ソースツリーハッシュ: 上記 + `*.egg-info`
+- ソース探索(`discover_source_files`): `.git`、`.cognatesync` を常に除外。`scan.use_default_excludes` が true(既定)のとき、`.venv`、`venv`、`node_modules`、`__pycache__`、`.pytest_cache`、`.ruff_cache`、`.mypy_cache`、`dist`、`build`、`target`、`.next`、`.nuxt`、`coverage`、`vendor`、`Pods`、`.gradle`、`.tox`、`.nox`、`.eggs`、`out`、`.cache`、`.parcel-cache`、`.turbo`、`.svelte-kit`、`.angular`、`bower_components`、`*.egg-info` を除外
+- 追加で `scan.exclude`(gitignore 形式)を適用し、`scan.respect_gitignore` が true(既定)なら各ディレクトリの `.gitignore` を尊重する
+- ソースツリーハッシュ: 常時除外、既定の除外ディレクトリ、`scan.exclude`、`*.egg-info` を適用する。既存 manifest との互換性のため、`.gitignore` と `scan.include` は適用しない
 - ミラー/パッケージのコピー: 上記に加え、`*.egg-info`。`node_modules` は `node-express` のときだけ保持し、その内部のキャッシュ類は除外
 
 ### 3.4 ソースファイルの種類
@@ -166,6 +167,12 @@ L3(デプロイ):
 | `checks.v5_commands` | list[str] | `[]` | ビルド・テストコマンド |
 | `checks.v6_commands` | list[str] | `[]` | GUI テストコマンド |
 | `checks.v6_browser` | object \| null | `null` | 実ブラウザチェック |
+| `scan.include` | list[str] | `[]` | 走査対象に含める gitignore 形式のパターン(空なら全対象) |
+| `scan.exclude` | list[str] | `[]` | 走査対象から除外する gitignore 形式のパターン |
+| `scan.respect_gitignore` | bool | `true` | `.gitignore` を尊重する |
+| `scan.use_default_excludes` | bool | `true` | 既定の除外ディレクトリを適用する |
+| `scan.max_file_bytes` | int \| null | `null` | このサイズを超えるファイルをスキップする(正の整数) |
+| `scan.follow_symlinks` | bool | `false` | シンボリックリンクのディレクトリをたどる |
 
 `checks.v6_browser` のフィールド:
 
@@ -283,8 +290,9 @@ L3(デプロイ):
 
 ### 5.9 ソースツリーハッシュ
 
-- L1 の全ファイルを相対パス昇順で走査
-- 除外: `.git`、`.cognatesync`、`.venv`、`venv`、`__pycache__`、`.pytest_cache`、`.ruff_cache`、`.mypy_cache`、`node_modules`、`dist`、`build`、`*.egg-info`
+- L1 のファイルを `Path` の部分順序で昇順に走査
+- 除外: `.git`、`.cognatesync`、既定の除外ディレクトリ(`scan.use_default_excludes`)、`scan.exclude`、`*.egg-info`
+- `.gitignore` と `scan.include` は適用しない(既存 manifest との互換性のため)
 - 各ファイルについて「相対パス(UTF-8) + NUL + 内容 + NUL」を SHA-256 に投入
 - 結果は `sha256:<hex>`
 
@@ -294,12 +302,16 @@ L3(デプロイ):
 
 ### 6.1 ファイル探索
 
-`discover_source_files(workspace)` は `(python_files, template_files, script_files)` を返す。
-- 除外ディレクトリ配下は対象外
+`discover_source_files(workspace, scan=None)` は `(python_files, template_files, script_files)` を返す。`scan` を省略した場合は `.cognatesync/config.yaml` の `scan` を使い、未初期化なら既定値を使う。
+- 探索は `os.walk(topdown=True)` で行い、除外ディレクトリは走査前に枝刈りする
+- `.git`、`.cognatesync` は常に除外。`scan.use_default_excludes` が true なら既定の除外ディレクトリも除外
+- `scan.exclude` を適用し、`scan.respect_gitignore` が true なら各ディレクトリの `.gitignore` を適用する
+- `scan.include` が非空なら、それに一致するファイルだけを対象にする
+- `scan.max_file_bytes` を超えるファイルはスキップし、`SkippedFile` として記録する
 - `.py` → Python
 - テンプレート拡張子 → テンプレート
 - スクリプト拡張子 → スクリプト(監査・収集では `node-express` のときだけ使う)
-- 結果はパス昇順
+- 結果は `Path` の部分順序で昇順
 
 ### 6.2 Python 抽出(`extract_python`)
 
@@ -417,7 +429,7 @@ L1 から以下を集める:
 5. `fast=False` のとき、AGENTS.md が存在し生成ブロックが古ければ CS-A006
 6. 違反を `(file, line, code)` 順、未対応を `(file, line, kind)` 順にソート
 
-`AuditResult.summary()`: `files_scanned`、`units`、`message_keys`、`violations`、`unsupported`。
+`AuditResult.summary()`: `files_scanned`、`units`、`message_keys`、`violations`、`unsupported`、`skipped_files`。
 
 ### 7.2 ルール
 
@@ -974,6 +986,13 @@ source_lang: en
 target_langs:
   - ja
 reference_stack: python-flask
+scan:
+  include: []
+  exclude: []
+  respect_gitignore: true
+  use_default_excludes: true
+  max_file_bytes: null
+  follow_symlinks: false
 i18n:
   function: t
   catalog_dir: locales

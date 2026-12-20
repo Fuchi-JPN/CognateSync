@@ -215,6 +215,7 @@ src/cognatesync_server/  # REST API、ジョブ、Web 管理画面
 src/cognatesync_mcp/     # MCP エージェントモード
 tests/                   # 単体・結合テスト
 experiments/             # 評価、M3、realistic のスクリプト
+benchmarks/              # 改善計画の計測ハーネスと結果
 e2e/                     # Playwright E2E
 docs/                    # 仕様、ガイド、実験結果
 m3_apps/                 # M3 の L1 実装(30 ケース)
@@ -459,6 +460,7 @@ src/cognatesync_server/  # REST API, jobs, web management console
 src/cognatesync_mcp/     # MCP agent mode
 tests/                   # unit and integration tests
 experiments/             # evaluation, M3, realistic scripts
+benchmarks/              # benchmark harness and results for the improvement plan
 e2e/                     # Playwright E2E
 docs/                    # specifications, guides, experimental results
 m3_apps/                 # M3 L1 implementations (30 cases)

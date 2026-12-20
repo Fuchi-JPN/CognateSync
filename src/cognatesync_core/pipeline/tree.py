@@ -5,37 +5,32 @@ from __future__ import annotations
 import hashlib
 import subprocess
 
+from cognatesync_core.discovery import (
+    ALWAYS_EXCLUDED_DIRS,
+    DEFAULT_EXCLUDED_DIRS,
+    iter_workspace_files,
+)
+from cognatesync_core.models import ScanConfig
 from cognatesync_core.workspace import Workspace
 
-EXCLUDED_TREE_DIRS = {
-    ".git",
-    ".cognatesync",
-    ".venv",
-    "venv",
-    "__pycache__",
-    ".pytest_cache",
-    ".ruff_cache",
-    ".mypy_cache",
-    "node_modules",
-    "dist",
-    "build",
-}
+# Kept for backwards compatibility with callers that imported the old constant.
+EXCLUDED_TREE_DIRS = ALWAYS_EXCLUDED_DIRS | DEFAULT_EXCLUDED_DIRS
 
 
-def source_tree_hash(workspace: Workspace) -> str:
+def source_tree_hash(workspace: Workspace, scan: ScanConfig | None = None) -> str:
     """Deterministic hash of the L1 source tree (excluding management/vendor dirs)."""
     digest = hashlib.sha256()
-    entries: list[tuple[str, bytes]] = []
-    for path in sorted(workspace.root.rglob("*")):
-        if not path.is_file():
-            continue
-        rel = path.relative_to(workspace.root)
-        if any(part in EXCLUDED_TREE_DIRS for part in rel.parts):
-            continue
-        if any(part.endswith(".egg-info") for part in rel.parts):
-            continue
-        entries.append((rel.as_posix(), path.read_bytes()))
-    for name, data in entries:
+    # Keep the provenance hash compatible with existing manifests: .gitignore
+    # and scan.include affect audit targets, not the L1 tree provenance. Explicit
+    # scan.exclude entries are still honored so users can scope generated output.
+    for path in iter_workspace_files(
+        workspace,
+        scan,
+        apply_gitignore=False,
+        apply_include=False,
+    ):
+        name = path.relative_to(workspace.root).as_posix()
+        data = path.read_bytes()
         digest.update(name.encode("utf-8"))
         digest.update(b"\0")
         digest.update(data)

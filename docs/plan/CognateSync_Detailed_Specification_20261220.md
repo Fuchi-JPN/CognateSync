@@ -132,8 +132,9 @@ L3 (deployment):
 
 ### 3.3 Excluded Directories
 
-- Source discovery (`discover_source_files`): `.git`, `.cognatesync`, `.venv`, `venv`, `node_modules`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `dist`, `build`
-- Source tree hash: the above + `*.egg-info`
+- Source discovery (`discover_source_files`): `.git` and `.cognatesync` are always excluded. When `scan.use_default_excludes` is true (default), `.venv`, `venv`, `node_modules`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `dist`, `build`, `target`, `.next`, `.nuxt`, `coverage`, `vendor`, `Pods`, `.gradle`, `.tox`, `.nox`, `.eggs`, `out`, `.cache`, `.parcel-cache`, `.turbo`, `.svelte-kit`, `.angular`, `bower_components`, and `*.egg-info` are excluded
+- `scan.exclude` (gitignore-style patterns) is applied, and when `scan.respect_gitignore` is true (default), each directory's `.gitignore` is honored
+- Source tree hash: applies the always-excluded directories, default excluded directories, `scan.exclude`, and `*.egg-info`. For compatibility with existing manifests, `.gitignore` and `scan.include` are not applied
 - Mirror/package copying: the above plus `*.egg-info`. `node_modules` is retained only for `node-express`, and caches inside it are excluded
 
 ### 3.4 Source File Types
@@ -168,6 +169,12 @@ L3 (deployment):
 | `checks.v5_commands` | list[str] | `[]` | Build and test commands |
 | `checks.v6_commands` | list[str] | `[]` | GUI test commands |
 | `checks.v6_browser` | object \| null | `null` | Real-browser check |
+| `scan.include` | list[str] | `[]` | Gitignore-style patterns to include in scanning (empty means all) |
+| `scan.exclude` | list[str] | `[]` | Gitignore-style patterns to exclude from scanning |
+| `scan.respect_gitignore` | bool | `true` | Honor `.gitignore` files |
+| `scan.use_default_excludes` | bool | `true` | Apply the default excluded directories |
+| `scan.max_file_bytes` | int \| null | `null` | Skip files larger than this size (positive integer) |
+| `scan.follow_symlinks` | bool | `false` | Follow symlinked directories |
 
 Fields of `checks.v6_browser`:
 
@@ -285,8 +292,9 @@ Report files (`.cognatesync/reports/`):
 
 ### 5.9 Source Tree Hash
 
-- Scan all files in L1 in ascending order of relative path
-- Exclusions: `.git`, `.cognatesync`, `.venv`, `venv`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `node_modules`, `dist`, `build`, `*.egg-info`
+- Scan L1 files in ascending `Path`-part order
+- Exclusions: `.git`, `.cognatesync`, the default excluded directories (`scan.use_default_excludes`), `scan.exclude`, and `*.egg-info`
+- `.gitignore` and `scan.include` are not applied (for compatibility with existing manifests)
 - For each file, feed "relative path (UTF-8) + NUL + content + NUL" into SHA-256
 - The result is `sha256:<hex>`
 
@@ -296,12 +304,16 @@ Report files (`.cognatesync/reports/`):
 
 ### 6.1 File Discovery
 
-`discover_source_files(workspace)` returns `(python_files, template_files, script_files)`.
-- Files under excluded directories are not targets
+`discover_source_files(workspace, scan=None)` returns `(python_files, template_files, script_files)`. When `scan` is omitted, it uses the `scan` section of `.cognatesync/config.yaml`; if the workspace is not initialized, it uses defaults.
+- Discovery uses `os.walk(topdown=True)` and prunes excluded directories before descending
+- `.git` and `.cognatesync` are always excluded. When `scan.use_default_excludes` is true, the default excluded directories are also excluded
+- `scan.exclude` is applied, and when `scan.respect_gitignore` is true, each directory's `.gitignore` is honored
+- When `scan.include` is non-empty, only matching files are targets
+- Files larger than `scan.max_file_bytes` are skipped and recorded as `SkippedFile`
 - `.py` → Python
 - Template extensions → templates
 - Script extensions → scripts (used only for `node-express` during audit and collection)
-- Results are in ascending path order
+- Results are in ascending `Path`-part order
 
 ### 6.2 Python Extraction (`extract_python`)
 
@@ -419,7 +431,7 @@ Finally, existing entries that did not match are set to `deleted` (those already
 5. When `fast=False`, if AGENTS.md exists and the generated block is stale, CS-A006
 6. Sort violations by `(file, line, code)` and unsupported by `(file, line, kind)`
 
-`AuditResult.summary()`: `files_scanned`, `units`, `message_keys`, `violations`, `unsupported`.
+`AuditResult.summary()`: `files_scanned`, `units`, `message_keys`, `violations`, `unsupported`, `skipped_files`.
 
 ### 7.2 Rules
 
@@ -976,6 +988,13 @@ source_lang: en
 target_langs:
   - ja
 reference_stack: python-flask
+scan:
+  include: []
+  exclude: []
+  respect_gitignore: true
+  use_default_excludes: true
+  max_file_bytes: null
+  follow_symlinks: false
 i18n:
   function: t
   catalog_dir: locales

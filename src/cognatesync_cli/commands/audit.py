@@ -35,9 +35,13 @@ def audit_cmd(as_json: bool, fast: bool) -> None:
         violations=result.violations,
         unsupported=result.unsupported,
     )
+    skipped = (
+        f", skipped: {len(result.skipped_files)}" if result.skipped_files else ""
+    )
     lines = [
         f"files: {result.files_scanned}, units: {result.unit_count}, "
-        f"violations: {len(result.violations)}, unsupported: {len(result.unsupported)}"
+        f"violations: {len(result.violations)}, "
+        f"unsupported: {len(result.unsupported)}{skipped}"
     ]
     for violation in result.violations:
         lines.append(f"{violation.code} {violation.file}:{violation.line} {violation.message}")
