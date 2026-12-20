@@ -420,6 +420,17 @@ Finally, existing entries that did not match are set to `deleted` (those already
 
 The implementation indexes unused entries by `id`, `message_key`, `(path, structure_path)`, `(source_hash, structure_path)`, and `(source_hash, kind)`, making candidate lookup average O(1). Matched entries are removed from every index. Overall complexity, including sorting units and the ledger, is O(N log N).
 
+### 6.7 Analysis Cache
+
+Analysis results are cached under `.cognatesync/cache/`.
+
+- **Extraction cache**: `.cognatesync/cache/extract/`. The key is the relative path + adapter key. The adapter key includes `reference_stack`, `i18n.function`, and the tool version (`CACHE_VERSION`). On read, the file content hash, adapter key, and cache version are validated; on mismatch, extraction is rerun.
+- **Structure cache**: `.cognatesync/cache/structure/`. Normalized results for Python AST, template structure, and comment-stripped TS/JS are stored by content hash + adapter key + kind, shared between L1 and L2.
+- **Ledger cache**: `.cognatesync/cache/ledger.json`. Validated by the ledger YAML content hash, `project_id`, and cache version, avoiding re-parsing YAML.
+- `AnalysisContext` shares the source file list, extraction results, units, rematch results, glossary, message catalogs, and ledger across V0–V4. V1 audit, V2/V3 assignments, and V4 structural comparison use the same context.
+- `audit`, `verify`, `mirror`, `package`, and `gate` accept `--no-cache` to disable the cache. To clear the cache, delete `.cognatesync/cache/`.
+- Because the cache is under `.cognatesync`, it is not included in the source tree hash, mirror, or deployment.
+
 ---
 
 ## 7. Audit

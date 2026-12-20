@@ -6,14 +6,12 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 
+from cognatesync_core.analysis import AnalysisCache, extract_source_file
 from cognatesync_core.assets.messages import load_messages
 from cognatesync_core.audit.rules import is_natural_language
-from cognatesync_core.audit.runner import discover_source_files
 from cognatesync_core.config import load_config
+from cognatesync_core.discovery import SourceFiles, scan_source_files
 from cognatesync_core.extract.base import text_hash
-from cognatesync_core.extract.python_adapter import extract_python
-from cognatesync_core.extract.template_select import extract_template_for_stack
-from cognatesync_core.extract.typescript_adapter import extract_typescript
 from cognatesync_core.models import Glossary
 from cognatesync_core.workspace import Workspace
 
@@ -62,17 +60,31 @@ def oriented_glossary(
     return pairs
 
 
-def collect_units(workspace: Workspace) -> list[TranslatableUnit]:
+def collect_units(
+    workspace: Workspace,
+    *,
+    use_cache: bool = True,
+    cache: AnalysisCache | None = None,
+    source_files: SourceFiles | None = None,
+) -> list[TranslatableUnit]:
     """Collect comments, docstrings, translatable template nodes, and messages."""
     config = load_config(workspace)
+    cache = cache or AnalysisCache(workspace, enabled=use_cache)
     units: list[TranslatableUnit] = []
-    python_files, template_files, script_files = discover_source_files(workspace, config.scan)
+    source_files = source_files or scan_source_files(workspace, config.scan)
+    python_files, template_files, script_files = (
+        source_files.python,
+        source_files.template,
+        source_files.script,
+    )
     if config.reference_stack != "node-express":
         script_files = []
     for path in python_files:
         rel = path.relative_to(workspace.root).as_posix()
         source = path.read_text(encoding="utf-8")
-        extraction = extract_python(source, file=rel, i18n_function=config.i18n.function)
+        extraction = extract_source_file(
+            workspace, path, config, cache, source=source
+        )
         for unit in extraction.units:
             if unit.kind in ("comment", "docstring"):
                 units.append(
@@ -90,7 +102,9 @@ def collect_units(workspace: Workspace) -> list[TranslatableUnit]:
     for path in template_files:
         rel = path.relative_to(workspace.root).as_posix()
         source = path.read_text(encoding="utf-8")
-        extraction = extract_template_for_stack(source, rel, config.reference_stack)
+        extraction = extract_source_file(
+            workspace, path, config, cache, source=source
+        )
         for unit in extraction.units:
             if unit.kind in ("template-text", "template-attribute") and is_natural_language(
                 unit.text
@@ -110,7 +124,9 @@ def collect_units(workspace: Workspace) -> list[TranslatableUnit]:
     for path in script_files:
         rel = path.relative_to(workspace.root).as_posix()
         source = path.read_text(encoding="utf-8")
-        extraction = extract_typescript(source, file=rel, i18n_function=config.i18n.function)
+        extraction = extract_source_file(
+            workspace, path, config, cache, source=source
+        )
         for unit in extraction.units:
             if unit.kind in ("comment", "docstring"):
                 units.append(

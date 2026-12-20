@@ -1,0 +1,89 @@
+{
+  "benchmark": "pr-03-analysis-cache",
+  "dataset": "synthetic_workspace",
+  "suite": "predeploy",
+  "generated_at": "2026-12-20T18:08:58.505912+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "parameters": {
+    "files": 1000,
+    "comments_per_file": 4,
+    "units": 5000,
+    "runs": 3
+  },
+  "results": {
+    "baseline_no_cache": {
+      "median_seconds": 11.173825,
+      "runs_seconds": [
+        11.180008,
+        11.173825,
+        10.515336
+      ]
+    },
+    "cache_cold": {
+      "seconds": 11.853269,
+      "stats": {
+        "extraction_hits": 1000,
+        "extraction_misses": 1000,
+        "structure_hits": 0,
+        "structure_misses": 2000,
+        "ledger_hits": 0,
+        "ledger_misses": 1
+      }
+    },
+    "cache_warm": {
+      "median_seconds": 1.559549,
+      "runs": [
+        {
+          "seconds": 1.51191,
+          "extraction_hits": 2000,
+          "extraction_misses": 0,
+          "extraction_hit_rate": 1.0,
+          "structure_hits": 2000,
+          "structure_misses": 0,
+          "structure_hit_rate": 1.0,
+          "ledger_hits": 1,
+          "ledger_misses": 0,
+          "ledger_hit_rate": 1.0
+        },
+        {
+          "seconds": 1.651022,
+          "extraction_hits": 2000,
+          "extraction_misses": 0,
+          "extraction_hit_rate": 1.0,
+          "structure_hits": 2000,
+          "structure_misses": 0,
+          "structure_hit_rate": 1.0,
+          "ledger_hits": 1,
+          "ledger_misses": 0,
+          "ledger_hit_rate": 1.0
+        },
+        {
+          "seconds": 1.559549,
+          "extraction_hits": 2000,
+          "extraction_misses": 0,
+          "extraction_hit_rate": 1.0,
+          "structure_hits": 2000,
+          "structure_misses": 0,
+          "structure_hit_rate": 1.0,
+          "ledger_hits": 1,
+          "ledger_misses": 0,
+          "ledger_hit_rate": 1.0
+        }
+      ]
+    }
+  },
+  "acceptance": {
+    "speedup_target": 2.0,
+    "speedup": 7.16,
+    "speedup_met": true,
+    "hit_rate_target": 0.9,
+    "extraction_hit_rate": 1.0,
+    "structure_hit_rate": 1.0,
+    "ledger_hit_rate": 1.0,
+    "hit_rate_met": true
+  }
+}

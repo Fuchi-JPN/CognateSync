@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from cognatesync_core.analysis import AnalysisCache
 from cognatesync_core.audit.runner import exit_code_for, run_audit
 from cognatesync_core.config import load_config
 from cognatesync_core.models import CheckResult, Unsupported, Violation
@@ -24,15 +25,24 @@ class GateOutcome:
     checks: list[CheckResult] = field(default_factory=list)
 
 
-def run_gate(workspace: Workspace, stage: str = "precommit") -> GateOutcome:
+def run_gate(
+    workspace: Workspace,
+    stage: str = "precommit",
+    *,
+    use_cache: bool = True,
+    cache: AnalysisCache | None = None,
+) -> GateOutcome:
     """Run the requested gate stage.
 
     ``precommit`` runs the fast audit. ``full`` runs audit -> mirror ->
     verify(V0-V6) and reports whether packaging is allowed (it does not create
     L3 itself; ``package`` enforces the V0-V6 manifest condition).
     """
+    cache = cache or AnalysisCache(workspace, enabled=use_cache)
     if stage == "precommit":
-        result = run_audit(workspace, fast=True)
+        result = run_audit(
+            workspace, fast=True, use_cache=use_cache, cache=cache
+        )
         return GateOutcome(
             stage=stage,
             exit_code=exit_code_for(result),
@@ -52,7 +62,7 @@ def run_gate(workspace: Workspace, stage: str = "precommit") -> GateOutcome:
                 summary={"error": "no target languages configured"},
             )
         language = config.target_langs[0]
-        audit_result = run_audit(workspace)
+        audit_result = run_audit(workspace, use_cache=use_cache, cache=cache)
         if audit_result.unsupported or audit_result.violations:
             return GateOutcome(
                 stage=stage,
@@ -62,7 +72,9 @@ def run_gate(workspace: Workspace, stage: str = "precommit") -> GateOutcome:
                 unsupported=audit_result.unsupported,
             )
         try:
-            mirror = run_mirror(workspace, language)
+            mirror = run_mirror(
+                workspace, language, use_cache=use_cache, cache=cache
+            )
         except AuditBlockedError as exc:
             return GateOutcome(
                 stage=stage,
@@ -77,7 +89,14 @@ def run_gate(workspace: Workspace, stage: str = "precommit") -> GateOutcome:
                 exit_code=ExitCode.ENGINE_FAILURE,
                 summary={"error": str(exc), "language": language},
             )
-        report = run_verify(workspace, language, mirror_path=mirror.mirror_path, suite="predeploy")
+        report = run_verify(
+            workspace,
+            language,
+            mirror_path=mirror.mirror_path,
+            suite="predeploy",
+            use_cache=use_cache,
+            cache=cache,
+        )
         save_report(
             workspace,
             f"verify-{language}-predeploy.json",

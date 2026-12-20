@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from cognatesync_core import __version__
+from cognatesync_core.analysis import AnalysisCache
 from cognatesync_core.assets.glossary import glossary_hash, load_glossary
 from cognatesync_core.assets.ledger import ledger_hash, load_ledger_or_empty
 from cognatesync_core.config import load_config
@@ -136,16 +137,26 @@ def run_package(
     *,
     mirror_path: Path | None = None,
     out_path: Path | None = None,
+    use_cache: bool = True,
+    cache: AnalysisCache | None = None,
 ) -> PackageResult:
     """Verify the mirror (V0-V6) and only then generate the L3 deployment."""
     config = load_config(workspace)
     if language not in config.target_langs:
         raise ValueError(f"language {language!r} is not in target_langs {config.target_langs}")
+    cache = cache or AnalysisCache(workspace, enabled=use_cache)
     mirror = (
         Path(mirror_path) if mirror_path is not None else default_mirror_path(workspace, language)
     )
     deploy = Path(out_path) if out_path is not None else default_deploy_path(workspace, language)
-    predeploy = run_verify(workspace, language, mirror_path=mirror, suite="predeploy")
+    predeploy = run_verify(
+        workspace,
+        language,
+        mirror_path=mirror,
+        suite="predeploy",
+        use_cache=use_cache,
+        cache=cache,
+    )
     save_report(workspace, f"verify-{language}-predeploy.json", predeploy.model_dump(mode="json"))
     if not predeploy.passed:
         raise PackageBlockedError(predeploy, "predeploy")
@@ -170,7 +181,14 @@ def run_package(
     workspace.manifest_path.write_text(manifest_json, encoding="utf-8")
     (deploy / "cognatesync-manifest.json").write_text(manifest_json, encoding="utf-8")
 
-    deploy_report = run_verify(workspace, language, suite="deploy", deploy_path=deploy)
+    deploy_report = run_verify(
+        workspace,
+        language,
+        suite="deploy",
+        deploy_path=deploy,
+        use_cache=use_cache,
+        cache=cache,
+    )
     _clean_caches(deploy)
     save_report(workspace, f"verify-{language}-deploy.json", deploy_report.model_dump(mode="json"))
     if not deploy_report.passed:

@@ -23,11 +23,13 @@ from cognatesync_core.report.schemas import ExitCode, make_result
 @click.option("--mirror", "mirror", type=click.Path(), default=None, help="L2 mirror directory.")
 @click.option("--out", "out", type=click.Path(), default=None, help="L3 deploy directory.")
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON.")
+@click.option("--no-cache", "no_cache", is_flag=True, help="Disable the analysis cache.")
 def package_cmd(
     language: str | None,
     mirror: str | None,
     out: str | None,
     as_json: bool,
+    no_cache: bool,
 ) -> None:
     """Generate the L3 deployment package (requires V0-V6 pass)."""
     workspace = get_workspace()
@@ -42,6 +44,7 @@ def package_cmd(
             language,
             mirror_path=Path(mirror) if mirror else None,
             out_path=Path(out) if out else None,
+            use_cache=not no_cache,
         )
     except PackageBlockedError as exc:
         code = ExitCode.VERIFY_FAILED

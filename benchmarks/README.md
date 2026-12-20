@@ -30,4 +30,22 @@ The script compares the pre-PR-02 O(N^2) rematch with the indexed
 implementation on a synthetic ledger. The target is under 0.2 seconds for
 4,000 units and a doubling ratio below 2.5 for 2,000 to 4,000 units.
 
+## PR-03 analysis cache
+
+```sh
+python benchmarks/bench_verify.py \
+  --dataset synthetic_workspace \
+  --suite predeploy \
+  --files 1000 \
+  --comments-per-file 4 \
+  --runs 3 \
+  --json-out benchmarks/results/2026-12-20/pr-03.json
+```
+
+The script generates a synthetic workspace with 1,000 files and 5,000 units,
+then compares predeploy verification without a cache, with a cold cache, and
+with a warm cache. The target is a warm-cache verify at least 2x faster than
+the no-cache baseline, with extraction, structure, and ledger hit rates of at
+least 90%.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

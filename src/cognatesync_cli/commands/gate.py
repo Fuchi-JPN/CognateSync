@@ -18,11 +18,12 @@ from cognatesync_core.report.schemas import ExitCode, make_result
     show_default=True,
 )
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON.")
-def gate_cmd(stage: str, as_json: bool) -> None:
+@click.option("--no-cache", "no_cache", is_flag=True, help="Disable the analysis cache.")
+def gate_cmd(stage: str, as_json: bool, no_cache: bool) -> None:
     """Run the local verification gate."""
     workspace = get_workspace()
     try:
-        outcome = run_gate(workspace, stage)
+        outcome = run_gate(workspace, stage, use_cache=not no_cache)
     except (ValidationError, OSError, ValueError) as exc:
         fail(str(exc), ExitCode.INPUT_ERROR)
     code = outcome.exit_code

@@ -7,12 +7,14 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from cognatesync_core.analysis import AnalysisCache
 from cognatesync_core.assets.glossary import load_glossary
 from cognatesync_core.assets.ledger import load_ledger_or_empty, write_ledger
 from cognatesync_core.assets.messages import load_messages, write_messages
 from cognatesync_core.assets.overrides import load_overrides
 from cognatesync_core.audit.runner import AuditResult, run_audit
 from cognatesync_core.config import load_config
+from cognatesync_core.discovery import scan_source_files
 from cognatesync_core.mirror.source_edit import (
     apply_python_translations,
     apply_template_translations,
@@ -186,16 +188,21 @@ def run_mirror(
     language: str,
     out_path: Path | None = None,
     engine: TranslationEngine | None = None,
+    *,
+    use_cache: bool = True,
+    cache: AnalysisCache | None = None,
 ) -> MirrorResult:
     """Generate the L2 mirror for ``language``."""
     config = load_config(workspace)
     if language not in config.target_langs:
         raise ValueError(f"language {language!r} is not in target_langs {config.target_langs}")
-    audit_result = run_audit(workspace)
+    cache = cache or AnalysisCache(workspace, enabled=use_cache)
+    source_files = scan_source_files(workspace, config.scan)
+    audit_result = run_audit(workspace, cache=cache, source_files=source_files)
     if audit_result.unsupported or audit_result.violations:
         raise AuditBlockedError(audit_result)
 
-    units = collect_units(workspace)
+    units = collect_units(workspace, cache=cache, source_files=source_files)
     existing = load_ledger_or_empty(workspace, config.project_id)
     outcome = rematch(units, existing, config.project_id)
     ledger = outcome.ledger
