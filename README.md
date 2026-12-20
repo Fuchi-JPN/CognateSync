@@ -167,6 +167,14 @@ cognatesync serve    # http://127.0.0.1:8000
 
 詳細な手順は [利用ガイド](docs/plan/CognateSync利用ガイド_20261220.md) を参照してください。
 
+### 実例: 日英ポーカーゲーム
+
+日本語の指示書から英語で実装し、英語版と日本語版のポーカーゲームを完成させるまでの流れを、画面キャプチャ付きで紹介しています。
+
+[![CognateSync による日英ポーカーゲームの実装](docs/poker-example/poker-ja.png)](docs/poker-example.md)
+
+▶ [CognateSync による日英ポーカーゲームの実装](docs/poker-example.md)
+
 ### 試験結果
 
 - **M3 30 ケース**(5題材 × 3レベル × 2スタック): 30/30 最終完了(100%)、翻訳パイプライン成功率 100%、false pass 0、個別アプリ専用の本体修正 0
@@ -379,6 +387,14 @@ cognatesync serve    # http://127.0.0.1:8000
 ```
 
 See the [usage guide](docs/plan/CognateSync利用ガイド_20261220.md) for details.
+
+### Example: English and Japanese Poker Game
+
+A walkthrough with screenshots: from a Japanese specification, implement in English, and finish with both an English and a Japanese poker game.
+
+[![CognateSync English and Japanese poker game](docs/poker-example/poker-en.png)](docs/poker-example.md)
+
+▶ [CognateSync: English and Japanese Poker Game](docs/poker-example.md)
 
 ### Experimental Results
 
