@@ -10,8 +10,11 @@ import pytest
 import yaml
 
 from cognatesync_core.analysis import AnalysisCache
+from cognatesync_core.assets.glossary import load_glossary, write_glossary
 from cognatesync_core.assets.ledger import load_ledger, write_ledger
+from cognatesync_core.ids import new_id
 from cognatesync_core.mirror.runner import run_mirror
+from cognatesync_core.models import Term
 from cognatesync_core.verify import context as verify_context
 from cognatesync_core.verify.runner import run_verify
 from cognatesync_core.workspace import Workspace
@@ -90,6 +93,33 @@ def test_verify_no_cache_does_not_create_cache(mirrored) -> None:
     )
     assert report.passed
     assert not cache_dir.exists()
+
+
+def test_glossary_change_is_reflected_with_cache(mirrored) -> None:
+    workspace, mirror = mirrored
+    cache = AnalysisCache(workspace)
+    cache.clear()
+
+    first = run_verify(
+        workspace, "ja", mirror_path=mirror, suite="predeploy", cache=cache
+    )
+    assert first.passed
+
+    glossary = load_glossary(workspace)
+    glossary.terms.append(
+        Term(
+            id=new_id("term"),
+            source={"en": "Routes"},
+            target={"ja": "ルート"},
+        )
+    )
+    write_glossary(workspace, glossary)
+
+    second = run_verify(
+        workspace, "ja", mirror_path=mirror, suite="predeploy", cache=cache
+    )
+    v3 = next(check for check in second.checks if check.id == "V3")
+    assert not v3.passed
 
 
 def test_v1_fails_when_translation_missing(mirrored) -> None:

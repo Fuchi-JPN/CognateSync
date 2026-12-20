@@ -81,6 +81,24 @@ def test_cache_disabled_does_not_write(tmp_path: Path) -> None:
     assert cache.stats()["extraction_misses"] == 0
 
 
+def test_only_changed_file_is_reextracted(tmp_path: Path) -> None:
+    workspace = make_workspace(tmp_path)
+    first = write(workspace.root, "a.py", "x = 1\n")
+    second = write(workspace.root, "b.py", "y = 2\n")
+    config = load_config(workspace)
+    cache = AnalysisCache(workspace)
+
+    extract_source_file(workspace, first, config, cache)
+    extract_source_file(workspace, second, config, cache)
+    assert cache.stats()["extraction_misses"] == 2
+
+    write(workspace.root, "b.py", "y = 3\n")
+    extract_source_file(workspace, first, config, cache)
+    extract_source_file(workspace, second, config, cache)
+    assert cache.stats()["extraction_misses"] == 3
+    assert cache.stats()["extraction_hits"] == 1
+
+
 def test_structure_cache_hit_and_invalidation(tmp_path: Path) -> None:
     workspace = make_workspace(tmp_path)
     path = write(workspace.root, "app.py", "x = 1\n")
