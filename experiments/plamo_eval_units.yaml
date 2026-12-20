@@ -1,0 +1,188 @@
+schema_version: 1
+description: CognateSync translation engine evaluation set (8 kinds x 5 units x 2 directions = 80 requests)
+glossary:
+- source_ja: 在庫
+  target_en: stock
+- source_ja: 備品
+  target_en: equipment
+- source_ja: 閾値
+  target_en: threshold
+- source_ja: 発注
+  target_en: purchase order
+units:
+- id: term-1
+  kind: term
+  ja: 在庫
+  en: stock
+- id: term-2
+  kind: term
+  ja: 備品
+  en: equipment
+- id: term-3
+  kind: term
+  ja: 発注
+  en: purchase order
+- id: term-4
+  kind: term
+  ja: 閾値
+  en: threshold
+- id: term-5
+  kind: term
+  ja: 削除
+  en: delete
+- id: message-1
+  kind: message
+  ja: 表示する備品がありません。
+  en: No equipment to display.
+- id: message-2
+  kind: message
+  ja: 選択した{count}件の備品を削除します。よろしいですか？
+  en: Delete {count} selected items?
+- id: message-3
+  kind: message
+  ja: 品目名を入力してください。
+  en: Enter an item name.
+- id: message-4
+  kind: message
+  ja: '{count}件の備品を保存しました。'
+  en: Saved {count} items of equipment.
+- id: message-5
+  kind: message
+  ja: 保存に失敗しました。通信環境を確認して、もう一度お試しください。
+  en: Failed to save. Check your network connection and try again.
+- id: comment-1
+  kind: comment
+  ja: 予約済みの備品も、実在庫が少なければ警告対象に含める
+  en: Include reserved equipment in warnings when actual stock is low.
+- id: comment-2
+  kind: comment
+  ja: '`status == "reserved"` は予約済みを表す内部値なので翻訳しない'
+  en: 'Do not translate `status == "reserved"`; it is an internal value meaning reserved.'
+- id: comment-3
+  kind: comment
+  ja: 0件のときは画面を表示せず、呼び出し元でエラーにする
+  en: When the count is zero, do not show the screen; raise an error in the caller.
+- id: comment-4
+  kind: comment
+  ja: タイトルはメッセージカタログを通じて解決する
+  en: Resolve the title through the message catalog.
+- id: comment-5
+  kind: comment
+  ja: 在庫数が閾値以下の備品を抽出する
+  en: Extract equipment whose stock is at or below the threshold.
+- id: docstring-1
+  kind: docstring
+  ja: |
+    在庫数が閾値以下の備品を抽出する。
+
+    Args:
+        items: 備品レコードの一覧。
+        threshold: 警告を表示する在庫数の閾値。
+
+    Returns:
+        警告対象の備品レコードの一覧。
+  en: |
+    Filter equipment whose stock is at or below the threshold.
+
+    Args:
+        items: List of equipment records.
+        threshold: Stock threshold for warnings.
+
+    Returns:
+        List of equipment records to warn about.
+- id: docstring-2
+  kind: docstring
+  ja: 利用者に表示する削除確認メッセージを組み立てる。
+  en: Build the deletion confirmation message shown to the user.
+- id: docstring-3
+  kind: docstring
+  ja: 保存処理を再試行できるか判定する。
+  en: Determine whether the save operation can be retried.
+- id: docstring-4
+  kind: docstring
+  ja: Flaskアプリケーションを作成する。
+  en: Create the Flask application.
+- id: docstring-5
+  kind: docstring
+  ja: 英語のメッセージカタログをlocales/en.jsonから読み込む。
+  en: Load the English message catalog from locales/en.json.
+- id: document-1
+  kind: document
+  ja: このアプリケーションは備品の在庫を管理するための小さなWebアプリケーションです。
+  en: This application is a small web application for managing equipment stock.
+- id: document-2
+  kind: document
+  ja: 在庫数が閾値を下回ると、一覧画面に警告が表示されます。
+  en: When stock falls below the threshold, a warning is shown on the list screen.
+- id: document-3
+  kind: document
+  ja: テストはリポジトリのルートで pytest を実行して確認します。
+  en: Run pytest from the repository root to run the tests.
+- id: document-4
+  kind: document
+  ja: 設定は config.yaml に記述し、環境変数で上書きできます。
+  en: Configuration is written in config.yaml and can be overridden by environment variables.
+- id: document-5
+  kind: document
+  ja: このプロジェクトはMITライセンスの下で公開されています。
+  en: This project is released under the MIT license.
+- id: template-text-1
+  kind: template-text
+  ja: 備品を検索
+  en: Search equipment
+- id: template-text-2
+  kind: template-text
+  ja: 表示する備品がありません。
+  en: No equipment to display.
+- id: template-text-3
+  kind: template-text
+  ja: 在庫一覧
+  en: Inventory list
+- id: template-text-4
+  kind: template-text
+  ja: 変更を保存
+  en: Save changes
+- id: template-text-5
+  kind: template-text
+  ja: 削除の確認
+  en: Confirm deletion
+- id: template-attribute-1
+  kind: template-attribute
+  ja: 在庫検索
+  en: Search inventory
+- id: template-attribute-2
+  kind: template-attribute
+  ja: 備品名を入力
+  en: Enter equipment name
+- id: template-attribute-3
+  kind: template-attribute
+  ja: 備品一覧
+  en: Equipment list
+- id: template-attribute-4
+  kind: template-attribute
+  ja: 閉じる
+  en: Close
+- id: template-attribute-5
+  kind: template-attribute
+  ja: 削除
+  en: Delete
+- id: log-message-1
+  kind: log-message
+  ja: 在庫更新処理を開始します。
+  en: Starting the stock update process.
+- id: log-message-2
+  kind: log-message
+  ja: '{count}件の備品を保存しました。'
+  en: Saved {count} items of equipment.
+- id: log-message-3
+  kind: log-message
+  ja: 在庫数が閾値を下回りました。
+  en: Stock fell below the threshold.
+- id: log-message-4
+  kind: log-message
+  ja: 削除処理を完了しました。
+  en: Deletion completed.
+- id: log-message-5
+  kind: log-message
+  ja: 再試行します。
+  en: Retrying.

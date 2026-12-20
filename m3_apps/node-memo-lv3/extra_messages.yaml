@@ -1,0 +1,13 @@
+messages:
+  app.title: Memo App
+  button.back: Back
+  button.edit: Edit
+  button.filter: Filter
+  button.new: New memo
+  button.publish: Publish
+  button.save: Save
+  button.unpublish: Unpublish
+  label.body: Body
+  label.tag: Tag
+  label.tags: Tags
+  label.title: Title

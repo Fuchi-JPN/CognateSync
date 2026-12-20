@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1060" viewBox="0 0 1440 1060" font-family="'Segoe UI','Yu Gothic UI',Meiryo,sans-serif">
+  <defs>
+    <marker id="arrGray"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#616161"/></marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d32"/></marker>
+    <marker id="arrOrange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ef6c00"/></marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1565c0"/></marker>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#00838f"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1440" height="1060" fill="#fbfcfd"/>
+  <text x="720" y="42" text-anchor="middle" font-size="24" font-weight="bold" fill="#212121">CognateSync 推奨アーキテクチャ — 「3層 + 2面」</text>
+  <text x="720" y="66" text-anchor="middle" font-size="13" fill="#616161">出典: CognateSyncアーキテクチャ検討_20261215.md(推奨案を図示。決定はM0で確定)</text>
+
+  <!-- ===== アクター ===== -->
+  <rect x="80" y="88" width="280" height="64" rx="8" fill="#e3f2fd" stroke="#1976d2" stroke-width="1.5"/>
+  <text x="220" y="114" text-anchor="middle" font-size="14" font-weight="bold" fill="#0d47a1">AIコーディングエージェント</text>
+  <text x="220" y="136" text-anchor="middle" font-size="11" fill="#37474f">Claude Code / Codex / Cursor / DSH など</text>
+
+  <rect x="620" y="88" width="180" height="64" rx="8" fill="#e3f2fd" stroke="#1976d2" stroke-width="1.5"/>
+  <text x="710" y="126" text-anchor="middle" font-size="14" font-weight="bold" fill="#0d47a1">運用者</text>
+
+  <rect x="1120" y="88" width="280" height="64" rx="8" fill="#e3f2fd" stroke="#1976d2" stroke-width="1.5"/>
+  <text x="1260" y="114" text-anchor="middle" font-size="14" font-weight="bold" fill="#0d47a1">検証ゲート(ローカルCI相当)</text>
+  <text x="1260" y="136" text-anchor="middle" font-size="11" fill="#37474f">ローカルCLIで実行(外部SaaS不要)</text>
+
+  <!-- ===== 補助面 ===== -->
+  <rect x="60" y="186" width="600" height="252" rx="10" fill="#e8f5e9" stroke="#4caf50" stroke-width="2"/>
+  <text x="80" y="212" font-size="15" font-weight="bold" fill="#1b5e20">補助面:正しいことをやりやすく(自発的)</text>
+  <text x="80" y="232" font-size="11.5" fill="#558b2f">どれか1つ欠けても成立。MCP非対応エージェントは AGENTS.md + CLI で等価参加</text>
+
+  <rect x="80" y="246" width="560" height="48" rx="6" fill="#ffffff" stroke="#a5d6a7"/>
+  <text x="92" y="265" font-size="12.5" font-weight="bold" fill="#1b5e20">① AGENTS.md(規約・用語参照の注入)</text>
+  <text x="92" y="283" font-size="11" fill="#558b2f">cognatesync rules が生成・コミット(L1 リポジトリのルートに配置)</text>
+
+  <rect x="80" y="302" width="560" height="48" rx="6" fill="#ffffff" stroke="#a5d6a7"/>
+  <text x="92" y="321" font-size="12.5" font-weight="bold" fill="#1b5e20">② CLI(照会・分類・登録・事前監査)</text>
+  <text x="92" y="339" font-size="11" fill="#558b2f">glossary lookup / classify / register / audit --fast</text>
+
+  <rect x="80" y="358" width="560" height="48" rx="6" fill="#ffffff" stroke="#a5d6a7"/>
+  <text x="92" y="377" font-size="12.5" font-weight="bold" fill="#1b5e20">③ MCP agent mode(7ツール・stdio)</text>
+  <text x="92" y="395" font-size="11" fill="#558b2f">② と同一 core 関数の型付きラッパ(応答は英語のみ)</text>
+
+  <!-- ===== 強制面 ===== -->
+  <rect x="760" y="186" width="620" height="252" rx="10" fill="#fff3e0" stroke="#ef6c00" stroke-width="2"/>
+  <text x="780" y="212" font-size="15" font-weight="bold" fill="#bf360c">強制面:守らなくても漏れない(エージェント非依存)</text>
+  <text x="780" y="232" font-size="11.5" fill="#e65100">エージェントが全部無視しても、品質と P4(情報分離)は保持される</text>
+
+  <rect x="780" y="248" width="580" height="40" rx="6" fill="#ffffff" stroke="#ffcc80"/>
+  <text x="792" y="273" font-size="12" fill="#bf360c">L1/L2/L3 リポジトリ物理分離 — 作業ツリーに日本語が存在しない(P4)</text>
+
+  <rect x="780" y="296" width="580" height="40" rx="6" fill="#ffffff" stroke="#ffcc80"/>
+  <text x="792" y="321" font-size="12" fill="#bf360c">pre-commit フック → cognatesync audit --fast(早期失敗用)</text>
+
+  <rect x="780" y="344" width="580" height="40" rx="6" fill="#ffffff" stroke="#ffcc80"/>
+  <text x="792" y="369" font-size="12" fill="#bf360c">検証ゲート(ローカルCLI):audit → mirror → verify(V0〜V8)</text>
+
+  <rect x="780" y="392" width="580" height="40" rx="6" fill="#ffffff" stroke="#ffcc80"/>
+  <text x="792" y="417" font-size="12" fill="#bf360c">CLI 終了コード 0〜7/package は V1〜V6 合格後にのみ生成(P7)</text>
+
+  <!-- ===== アクター→各面 の矢印 ===== -->
+  <line x1="220" y1="152" x2="220" y2="186" stroke="#2e7d32" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrGreen)"/>
+  <text x="232" y="176" font-size="11" fill="#2e7d32">参照・呼び出し(任意)</text>
+
+  <line x1="1260" y1="152" x2="1100" y2="186" stroke="#ef6c00" stroke-width="2" marker-end="url(#arrOrange)"/>
+  <text x="1180" y="168" font-size="11" fill="#ef6c00">ゲート実行</text>
+
+  <line x1="710" y1="152" x2="710" y2="458" stroke="#1565c0" stroke-width="2" marker-end="url(#arrBlue)"/>
+  <text x="710" y="306" text-anchor="middle" font-size="11" fill="#1565c0">CLI・Web操作</text>
+
+  <line x1="360" y1="438" x2="360" y2="460" stroke="#2e7d32" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrGreen)"/>
+  <text x="370" y="454" font-size="11" fill="#2e7d32">rules 生成・ツール実行</text>
+
+  <line x1="1070" y1="438" x2="1070" y2="460" stroke="#ef6c00" stroke-width="2" marker-end="url(#arrOrange)"/>
+  <text x="1080" y="454" font-size="11" fill="#ef6c00">フック/検証ゲートが CLI を呼ぶ</text>
+
+  <!-- ===== 本体スタック ===== -->
+  <rect x="230" y="460" width="980" height="400" rx="10" fill="#f5f5f5" stroke="#616161" stroke-width="2"/>
+  <text x="250" y="486" font-size="15" font-weight="bold" fill="#212121">CognateSync 本体:1中核 + 薄いアダプター(ロジック複製禁止)</text>
+
+  <!-- 製品層 -->
+  <text x="250" y="516" font-size="12" font-weight="bold" fill="#616161">製品層</text>
+  <rect x="270" y="524" width="280" height="56" rx="6" fill="#e3f2fd" stroke="#1976d2"/>
+  <text x="410" y="546" text-anchor="middle" font-size="13" font-weight="bold" fill="#0d47a1">CLI cognatesync</text>
+  <text x="410" y="566" text-anchor="middle" font-size="10.5" fill="#37474f">第一級・CI非対話実行・終了コード0〜7</text>
+
+  <rect x="580" y="524" width="280" height="56" rx="6" fill="#e3f2fd" stroke="#1976d2"/>
+  <text x="720" y="546" text-anchor="middle" font-size="13" font-weight="bold" fill="#0d47a1">MCPサーバー(agent mode)</text>
+  <text x="720" y="566" text-anchor="middle" font-size="10.5" fill="#37474f">stdio・7ツール・英語のみ応答</text>
+
+  <rect x="890" y="524" width="300" height="56" rx="6" fill="#e3f2fd" stroke="#1976d2"/>
+  <text x="1040" y="546" text-anchor="middle" font-size="13" font-weight="bold" fill="#0d47a1">Web管理画面</text>
+  <text x="1040" y="566" text-anchor="middle" font-size="10.5" fill="#37474f">Jinja2+HTMX・M2後半・運用者向け</text>
+
+  <!-- サービス層 -->
+  <text x="250" y="600" font-size="12" font-weight="bold" fill="#616161">サービス層(同一コード・2形態)</text>
+  <rect x="270" y="608" width="590" height="56" rx="6" fill="#ede7f6" stroke="#5e35b1"/>
+  <text x="565" y="630" text-anchor="middle" font-size="13" font-weight="bold" fill="#4527a0">プロセス内直接呼び出し</text>
+  <text x="565" y="650" text-anchor="middle" font-size="10.5" fill="#5e35b1">CLI単発モード・MCPもここを使用(サーバー不要)</text>
+
+  <rect x="890" y="608" width="300" height="56" rx="6" fill="#ede7f6" stroke="#5e35b1"/>
+  <text x="1040" y="630" text-anchor="middle" font-size="13" font-weight="bold" fill="#4527a0">常駐サーバー FastAPI</text>
+  <text x="1040" y="650" text-anchor="middle" font-size="10.5" fill="#5e35b1">REST+OpenAPI・ジョブキュー+SQLite</text>
+  <text x="890" y="682" font-size="10.5" fill="#8e8e8e">※ CLI からもジョブ投入可(オプション)</text>
+
+  <line x1="410" y1="580" x2="410" y2="608" stroke="#616161" stroke-width="2" marker-end="url(#arrGray)"/>
+  <line x1="720" y1="580" x2="720" y2="608" stroke="#616161" stroke-width="2" marker-end="url(#arrGray)"/>
+  <line x1="1040" y1="580" x2="1040" y2="608" stroke="#616161" stroke-width="2" marker-end="url(#arrGray)"/>
+
+  <line x1="565" y1="664" x2="565" y2="694" stroke="#616161" stroke-width="2" marker-end="url(#arrGray)"/>
+  <line x1="1040" y1="664" x2="1040" y2="694" stroke="#616161" stroke-width="2" marker-end="url(#arrGray)"/>
+
+  <!-- 中核 -->
+  <text x="250" y="692" font-size="12" font-weight="bold" fill="#f57f17">中核 cognatesync-core(純粋ライブラリ・UI非依存)</text>
+
+  <rect x="260" y="700" width="210" height="60" rx="6" fill="#fff8e1" stroke="#f9a825"/>
+  <text x="365" y="723" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#e65100">対訳資産管理</text>
+  <text x="365" y="741" text-anchor="middle" font-size="10.5" fill="#8d6e63">用語集・カタログ・TM・override・台帳</text>
+
+  <rect x="495" y="700" width="210" height="60" rx="6" fill="#fff8e1" stroke="#f9a825"/>
+  <text x="600" y="723" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#e65100">言語アダプター</text>
+  <text x="600" y="741" text-anchor="middle" font-size="10.5" fill="#8d6e63">Python AST / Node・TS / Jinja2</text>
+
+  <rect x="730" y="700" width="210" height="60" rx="6" fill="#fff8e1" stroke="#f9a825"/>
+  <text x="835" y="723" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#e65100">再対応付け</text>
+  <text x="835" y="741" text-anchor="middle" font-size="10.5" fill="#8d6e63">ID→キー→構造→本文(5段階)</text>
+
+  <rect x="965" y="700" width="210" height="60" rx="6" fill="#fff8e1" stroke="#f9a825"/>
+  <text x="1070" y="723" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#e65100">翻訳エンジンアダプター</text>
+  <text x="1070" y="741" text-anchor="middle" font-size="10.5" fill="#8d6e63">OpenAI互換・設定で切替</text>
+
+  <rect x="260" y="770" width="210" height="60" rx="6" fill="#fff8e1" stroke="#f9a825"/>
+  <text x="365" y="793" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#e65100">L2/L3 生成</text>
+  <text x="365" y="811" text-anchor="middle" font-size="10.5" fill="#8d6e63">ミラー生成・注記除去</text>
+
+  <rect x="495" y="770" width="210" height="60" rx="6" fill="#fff8e1" stroke="#f9a825"/>
+  <text x="600" y="793" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#e65100">検証 V0〜V8</text>
+  <text x="600" y="811" text-anchor="middle" font-size="10.5" fill="#8d6e63">網羅・用語・等価・ビルド・GUI</text>
+
+  <rect x="730" y="770" width="210" height="60" rx="6" fill="#fff8e1" stroke="#f9a825"/>
+  <text x="835" y="793" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#e65100">レポート・manifest</text>
+  <text x="835" y="811" text-anchor="middle" font-size="10.5" fill="#8d6e63">来歴・再現性(A5)</text>
+
+  <rect x="965" y="770" width="210" height="60" rx="6" fill="#fff8e1" stroke="#f9a825"/>
+  <text x="1070" y="793" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#e65100">ジョブ管理</text>
+  <text x="1070" y="811" text-anchor="middle" font-size="10.5" fill="#8d6e63">状態遷移・べき等</text>
+
+  <!-- 外部:翻訳エンジン -->
+  <rect x="1240" y="700" width="190" height="100" rx="8" fill="#e0f7fa" stroke="#00838f" stroke-width="1.5"/>
+  <text x="1335" y="724" text-anchor="middle" font-size="13" font-weight="bold" fill="#006064">翻訳エンジン</text>
+  <text x="1335" y="744" text-anchor="middle" font-size="11" fill="#00838f">OpenAI互換API</text>
+  <text x="1335" y="762" text-anchor="middle" font-size="11" fill="#00838f">ローカルLLM(PLaMo)</text>
+  <text x="1335" y="780" text-anchor="middle" font-size="11" fill="#00838f">or クラウド任意API</text>
+  <text x="1335" y="796" text-anchor="middle" font-size="10.5" fill="#00838f">設定で切替(A6)</text>
+  <line x1="1175" y1="730" x2="1240" y2="730" stroke="#00838f" stroke-width="2" marker-end="url(#arrTeal)"/>
+
+  <!-- ===== 成果物トポロジー ===== -->
+  <rect x="60" y="890" width="880" height="140" rx="10" fill="#fafafa" stroke="#9e9e9e" stroke-width="1.5"/>
+  <text x="80" y="916" font-size="14" font-weight="bold" fill="#424242">成果物トポロジー(D4 推奨:別リポジトリによる物理分離)</text>
+
+  <rect x="80" y="930" width="250" height="72" rx="6" fill="#e8eaf6" stroke="#3949ab"/>
+  <text x="205" y="950" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1a237e">L1 myapp/</text>
+  <text x="205" y="968" text-anchor="middle" font-size="11" fill="#283593">英語正本(エージェントはここだけで作業)</text>
+  <text x="205" y="988" text-anchor="middle" font-size="10.5" fill="#5c6bc0">AGENTS.md 配置・.cognatesync/ 資産もここ</text>
+
+  <line x1="330" y1="966" x2="380" y2="966" stroke="#616161" stroke-width="2" marker-end="url(#arrGray)"/>
+  <text x="355" y="952" text-anchor="middle" font-size="10.5" fill="#616161">生成</text>
+
+  <rect x="380" y="930" width="250" height="72" rx="6" fill="#f3e5f5" stroke="#8e24aa"/>
+  <text x="505" y="950" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#4a148c">L2 myapp-ja-mirror/</text>
+  <text x="505" y="968" text-anchor="middle" font-size="11" fill="#6a1b9a">日本語監査ミラー(生成物・手編集禁止 P2)</text>
+  <text x="505" y="988" text-anchor="middle" font-size="10.5" fill="#9575cd">V0〜V6 合格の証拠として保持</text>
+
+  <line x1="630" y1="966" x2="680" y2="966" stroke="#616161" stroke-width="2" marker-end="url(#arrGray)"/>
+  <text x="655" y="952" text-anchor="middle" font-size="10.5" fill="#616161">V1〜V6 合格後のみ</text>
+
+  <rect x="680" y="930" width="250" height="72" rx="6" fill="#e8f5e9" stroke="#2e7d32"/>
+  <text x="805" y="950" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1b5e20">L3 myapp-ja-deploy/</text>
+  <text x="805" y="968" text-anchor="middle" font-size="11" fill="#2e7d32">日本語デプロイ版(注記除去・配布用)</text>
+  <text x="805" y="988" text-anchor="middle" font-size="10.5" fill="#66bb6a">V7〜V8 再検査後に成果物報告</text>
+
+  <!-- 凡例 -->
+  <rect x="1000" y="890" width="400" height="140" rx="10" fill="#ffffff" stroke="#bdbdbd" stroke-width="1.5"/>
+  <text x="1016" y="914" font-size="12.5" font-weight="bold" fill="#424242">凡例</text>
+  <line x1="1016" y1="936" x2="1062" y2="936" stroke="#2e7d32" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="1072" y="940" font-size="11" fill="#424242">破線 = 補助(任意。欠けても成立)</text>
+  <line x1="1016" y1="960" x2="1062" y2="960" stroke="#ef6c00" stroke-width="2"/>
+  <text x="1072" y="964" font-size="11" fill="#424242">橙実線 = 強制・必須(品質の最終防衛線)</text>
+  <line x1="1016" y1="984" x2="1062" y2="984" stroke="#1565c0" stroke-width="2"/>
+  <text x="1072" y="988" font-size="11" fill="#424242">青実線 = 運用者・検証ゲートの操作経路</text>
+  <text x="1016" y="1014" font-size="10.5" fill="#757575">CLI と MCP は同一 core 関数を共用する(ロジック複製禁止 A1)</text>
+
+  <!-- 本体→成果物 -->
+  <line x1="365" y1="830" x2="365" y2="890" stroke="#616161" stroke-width="2" marker-end="url(#arrGray)"/>
+  <text x="375" y="874" font-size="11" fill="#616161">生成・自動コミット</text>
+</svg>

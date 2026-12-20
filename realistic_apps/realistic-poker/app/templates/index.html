@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t("app.title") }}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 10px; background: #eef1e6; color: #1e1e1e; font-family: system-ui, sans-serif; }
+    main { max-width: 460px; margin: 0 auto; }
+    h1 { font-size: 1.3rem; margin: 6px 0; }
+    h2 { font-size: 0.95rem; margin: 10px 0 4px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .rules-link { display: inline-flex; align-items: center; min-height: 42px; padding: 6px 12px; border: 1px solid #2f5d3a; border-radius: 6px; background: #fff; color: #2f5d3a; text-decoration: none; white-space: nowrap; }
+    .message { min-height: 1.6em; margin: 0 0 8px; padding: 8px; border-radius: 6px; background: #fff8d9; text-align: center; font-weight: bold; }
+    .match-over { display: block; margin-top: 4px; color: #9b1c1c; }
+    .table { padding: 10px; border-radius: 10px; background: #2f5d3a; color: #fff; }
+    .seat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 4px; }
+    .seat-name { font-size: 0.85rem; opacity: 0.9; }
+    .chips { font-size: 0.9rem; }
+    .cards { display: flex; flex-wrap: wrap; gap: 6px; min-height: 58px; align-items: center; }
+    .card { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 56px; padding: 4px 8px; border: 1px solid #c9c9c9; border-radius: 6px; background: #fff; color: #1e1e1e; font-size: 1.15rem; font-weight: bold; line-height: 1; }
+    .card.red { color: #b3261e; }
+    .card.back { border-style: dashed; background: #3b4a5a; color: #fff; }
+    .board-wrap { margin: 8px 0; }
+    .board { display: flex; flex-wrap: wrap; gap: 6px; min-height: 64px; align-items: center; padding: 6px; border-radius: 8px; background: #244a2e; }
+    .info { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 10px 0; font-size: 0.92rem; }
+    .info div { display: flex; justify-content: space-between; gap: 6px; padding: 4px 6px; border-radius: 4px; background: #fff; }
+    .muted { color: #5b6455; }
+    .hint { margin: 8px 0; padding: 6px 8px; border-radius: 6px; background: #fff; }
+    .hint p { margin: 4px 0; font-size: 0.92rem; }
+    .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+    .actions form { margin: 0; }
+    .actions button { width: 100%; min-height: 44px; padding: 6px 4px; border: 1px solid #2f5d3a; border-radius: 6px; background: #2f5d3a; color: #fff; font-size: 0.95rem; cursor: pointer; }
+    .actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .raise-form { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border-radius: 6px; background: #fff; }
+    .raise-form label { font-size: 0.9rem; }
+    .raise-form input { flex: 1; min-width: 70px; min-height: 42px; padding: 6px 8px; border: 1px solid #8a9485; border-radius: 6px; font-size: 1rem; }
+    .raise-form button { flex: 0 0 auto; width: auto; padding: 6px 14px; }
+    .new-game form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+    .new-game select, .new-game button { min-height: 42px; padding: 6px 10px; border: 1px solid #8a9485; border-radius: 6px; font-size: 0.95rem; background: #fff; }
+    .new-game button { background: #2f5d3a; border-color: #2f5d3a; color: #fff; cursor: pointer; }
+    .log { margin: 0; padding: 8px 8px 8px 28px; border-radius: 6px; background: #fff; font-size: 0.88rem; }
+    .log li { margin: 2px 0; }
+  </style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>{{ t("app.title") }}</h1>
+    <a class="rules-link" href="/rules" data-testid="button-rules">{{ t("button.rules") }}</a>
+  </header>
+
+  <p class="message" data-testid="message" role="status">{{ message }}{% if match_over %} <span class="match-over">{{ t("spec.message.m017") }}</span>{% endif %}</p>
+
+  <section class="table">
+    <div class="seat">
+      <div class="seat-head">
+        <span class="seat-name">{{ t("label.cpu_cards") }}</span>
+        <span class="chips">{{ t("label.stacks") }} <strong data-testid="stacks-cpu">{{ stacks_cpu }}</strong></span>
+      </div>
+      <div class="cards" data-testid="hole-cpu">
+        {% for card in cpu_cards %}<span class="card{% if card.red %} red{% endif %}{% if card.hidden %} back{% endif %}">{{ card.label }}</span>{% endfor %}
+      </div>
+    </div>
+    <div class="board-wrap">
+      <div class="seat-name">{{ t("label.board") }}</div>
+      <div class="board" data-testid="board">
+        {% for card in board_cards %}<span class="card{% if card.red %} red{% endif %}">{{ card.label }}</span>{% endfor %}
+      </div>
+    </div>
+    <div class="seat">
+      <div class="seat-head">
+        <span class="seat-name">{{ t("label.your_cards") }}</span>
+        <span class="chips">{{ t("label.stacks") }} <strong data-testid="stacks-player">{{ stacks_player }}</strong></span>
+      </div>
+      <div class="cards" data-testid="hole-player">
+        {% for card in player_cards %}<span class="card{% if card.red %} red{% endif %}">{{ card.label }}</span>{% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="info">
+    <div><span class="muted">{{ t("label.pot") }}</span> <strong data-testid="pot">{{ pot }}</strong></div>
+    <div><span class="muted">{{ t("label.phase") }}</span> <strong data-testid="phase">{{ phase_label }}</strong></div>
+    <div><span class="muted">{{ t("label.hand_no") }}</span> <strong data-testid="hand-no">{{ hand_no }}</strong></div>
+    <div><span class="muted">{{ t("label.button") }}</span> <strong>{{ button_label }}</strong></div>
+    <div><span class="muted">{{ t("label.to_call") }}</span> <strong>{{ to_call }}</strong></div>
+    <div><span class="muted">{{ t("label.street_bets") }}</span> <strong>{{ street_bets[0] }} / {{ street_bets[1] }}</strong></div>
+  </section>
+
+  <section class="hint" data-testid="hint">
+    <h2>{{ t("label.hint") }}</h2>
+    <p><span class="muted">{{ t("label.equity") }}</span> <span data-testid="equity">{% if hint %}{{ hint.text[0] }}{% endif %}</span></p>
+    <p><span class="muted">{{ t("label.hint_action") }}</span> <span data-testid="hint-action">{% if hint %}{{ hint.text[1] }}{% endif %}</span></p>
+  </section>
+
+  <section class="actions">
+    <form method="post" action="/action">
+      <input type="hidden" name="action" value="fold">
+      <button type="submit" data-testid="button-fold"{% if "fold" not in legal_actions %} disabled{% endif %}>{{ t("button.fold") }}</button>
+    </form>
+    <form method="post" action="/action">
+      <input type="hidden" name="action" value="check">
+      <button type="submit" data-testid="button-check"{% if "check" not in legal_actions %} disabled{% endif %}>{{ t("button.check") }}</button>
+    </form>
+    <form method="post" action="/action">
+      <input type="hidden" name="action" value="call">
+      <button type="submit" data-testid="button-call"{% if "call" not in legal_actions %} disabled{% endif %}>{{ t("button.call") }}</button>
+    </form>
+    <form method="post" action="/action" class="raise-form">
+      <input type="hidden" name="action" value="raise">
+      <label for="raise-amount">{{ t("label.raise_amount") }}</label>
+      <input id="raise-amount" name="amount" type="text" inputmode="numeric" autocomplete="off" value="{{ min_raise_to }}" data-testid="raise-amount">
+      <button type="submit" data-testid="button-raise"{% if "raise" not in legal_actions %} disabled{% endif %}>{{ t("button.raise") }}</button>
+    </form>
+    <form method="post" action="/action">
+      <input type="hidden" name="action" value="allin">
+      <button type="submit" data-testid="button-allin"{% if "allin" not in legal_actions %} disabled{% endif %}>{{ t("button.allin") }}</button>
+    </form>
+    <form method="post" action="/hint">
+      <button type="submit" data-testid="button-hint"{% if not can_act %} disabled{% endif %}>{{ t("button.hint") }}</button>
+    </form>
+    <form method="post" action="/next">
+      <button type="submit" data-testid="button-next"{% if not (hand_over and not match_over) %} disabled{% endif %}>{{ t("button.next_hand") }}</button>
+    </form>
+  </section>
+
+  <section class="new-game">
+    <form method="post" action="/new">
+      <label for="difficulty">{{ t("label.difficulty") }}</label>
+      <select id="difficulty" name="difficulty" data-testid="difficulty">
+        <option value="easy"{% if difficulty == "easy" %} selected{% endif %}>{{ t("difficulty.easy") }}</option>
+        <option value="normal"{% if difficulty == "normal" %} selected{% endif %}>{{ t("difficulty.normal") }}</option>
+        <option value="hard"{% if difficulty == "hard" %} selected{% endif %}>{{ t("difficulty.hard") }}</option>
+      </select>
+      <button type="submit" data-testid="button-new">{{ t("button.new_game") }}</button>
+    </form>
+  </section>
+
+  <section class="log-wrap">
+    <h2>{{ t("label.log") }}</h2>
+    <ol class="log" data-testid="log">
+      {% for line in log %}<li>{{ line }}</li>{% endfor %}
+    </ol>
+  </section>
+</main>
+</body>
+</html>

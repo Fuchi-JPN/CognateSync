@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if deleted %}<p role="status">{{ t("spec.message.m005") }}</p>{% endif %}
+  {% if history|length > 0 %}
+  <ul>
+    {% for entry in history %}
+    <li>
+      {{ entry.city }} ({{ entry.searched_at }})
+      <form method="post" action="/history/{{ entry.id }}/delete" style="display:inline">
+        <button type="submit">{{ t("button.delete") }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ t("spec.message.m004") }}</p>
+  {% endif %}
+  <p><a href="/">{{ t("button.back") }}</a></p>
+</body>
+</html>

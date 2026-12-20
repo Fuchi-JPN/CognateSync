@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}CognateSync 翻訳ユニット{% endblock %}
+{% block content %}
+<h1>翻訳ユニット ({{ units | length }})</h1>
+<table>
+  <tr><th>ID</th><th>種別</th><th>パス</th><th>状態</th><th>原文ハッシュ</th><th>訳文 / 確認・override</th></tr>
+  {% for unit in units %}
+  <tr>
+    <td><code>{{ unit.id }}</code></td>
+    <td>{{ unit.kind }}</td>
+    <td>{{ unit.path }}{% if unit.structure_path %} <span class="muted">({{ unit.structure_path }})</span>{% endif %}</td>
+    <td><span class="badge">{{ unit.status }}</span></td>
+    <td><code>{{ unit.source_hash[:18] }}…</code></td>
+    <td>
+      {% if unit.current_translation %}{{ unit.current_translation.text }}{% else %}<span class="muted">-</span>{% endif %}
+      <form method="post" action="/web/units/{{ unit.id }}/override" style="margin-top:6px">
+        <textarea name="text" rows="2" cols="32">{{ unit.current_translation.text if unit.current_translation else "" }}</textarea>
+        <input type="hidden" name="language" value="{{ target_language }}">
+        <button type="submit">override 保存</button>
+      </form>
+      {% if unit.current_translation %}
+      <form method="post" action="/web/units/{{ unit.id }}/approve" class="inline">
+        <input type="hidden" name="language" value="{{ target_language }}">
+        <button type="submit">承認</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">翻訳ユニットはありません</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

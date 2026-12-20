@@ -1,0 +1,10 @@
+messages:
+  app.title: Memo App
+  button.back: Back
+  button.edit: Edit
+  button.new: New memo
+  button.save: Save
+  button.search: Search
+  label.body: Body
+  label.search: Search
+  label.title: Title

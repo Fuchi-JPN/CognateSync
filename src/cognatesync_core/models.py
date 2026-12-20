@@ -1,0 +1,314 @@
+"""Pydantic models for CognateSync assets, config, and reports."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from cognatesync_core.ids import is_valid_id, is_valid_message_key
+from cognatesync_core.placeholders import extract_placeholders
+
+
+class StrictModel(BaseModel):
+    """Base model that rejects unknown fields (V0 schema strictness)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+Status = Literal["draft", "approved", "review-required"]
+
+
+class Term(StrictModel):
+    id: str
+    source: dict[str, str]
+    target: dict[str, str] = Field(default_factory=dict)
+    identifier: str | None = None
+    status: Status = "draft"
+    note: str | None = None
+
+    @field_validator("id")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        if not is_valid_id("term", value):
+            raise ValueError("term id must be term_<ULID26>")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_source(self) -> Term:
+        if not self.source:
+            raise ValueError("term source must not be empty")
+        return self
+
+
+class Glossary(StrictModel):
+    schema_version: int = 1
+    project_id: str
+    terms: list[Term] = Field(default_factory=list)
+
+    @field_validator("project_id")
+    @classmethod
+    def _validate_project_id(cls, value: str) -> str:
+        if not is_valid_id("project", value):
+            raise ValueError("project_id must be proj_<ULID26>")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_unique(self) -> Glossary:
+        ids = [term.id for term in self.terms]
+        if len(ids) != len(set(ids)):
+            raise ValueError("duplicate term id")
+        return self
+
+
+class MessageEntry(StrictModel):
+    key: str
+    text: str
+    placeholders: list[str] = Field(default_factory=list)
+    status: Status = "draft"
+
+    @field_validator("key")
+    @classmethod
+    def _validate_key(cls, value: str) -> str:
+        if not is_valid_message_key(value):
+            raise ValueError("message key must be dot-separated lowercase")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_placeholders(self) -> MessageEntry:
+        found = extract_placeholders(self.text)
+        if set(found) != set(self.placeholders):
+            raise ValueError(
+                f"placeholders mismatch for key {self.key}: "
+                f"declared {self.placeholders}, found {found}"
+            )
+        return self
+
+
+class MessageCatalog(StrictModel):
+    schema_version: int = 1
+    project_id: str
+    language: str
+    messages: list[MessageEntry] = Field(default_factory=list)
+
+    @field_validator("project_id")
+    @classmethod
+    def _validate_project_id(cls, value: str) -> str:
+        if not is_valid_id("project", value):
+            raise ValueError("project_id must be proj_<ULID26>")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_unique(self) -> MessageCatalog:
+        keys = [message.key for message in self.messages]
+        if len(keys) != len(set(keys)):
+            raise ValueError("duplicate message key")
+        return self
+
+
+class I18nConfig(StrictModel):
+    function: str = "t"
+    catalog_dir: str = "locales"
+
+
+class TranslationConfig(StrictModel):
+    engine: str = "openai_compatible"
+    endpoint: str = ""
+    model: str = ""
+    api_key_env: str = ""
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class BrowserCheckConfig(StrictModel):
+    command: str
+    url: str
+    expect_text: list[str] = Field(default_factory=list)
+    timeout_seconds: float = 30.0
+    executable_path: str | None = None
+
+
+class ChecksConfig(StrictModel):
+    v5_commands: list[str] = Field(default_factory=list)
+    v6_commands: list[str] = Field(default_factory=list)
+    v6_browser: BrowserCheckConfig | None = None
+
+
+class Config(StrictModel):
+    schema_version: int = 1
+    project_id: str
+    name: str
+    source_lang: str = "en"
+    target_langs: list[str] = Field(default_factory=lambda: ["ja"])
+    reference_stack: Literal["python-flask", "node-express"] = "python-flask"
+    i18n: I18nConfig = Field(default_factory=I18nConfig)
+    translation: TranslationConfig = Field(default_factory=TranslationConfig)
+    checks: ChecksConfig = Field(default_factory=ChecksConfig)
+
+    @field_validator("project_id")
+    @classmethod
+    def _validate_project_id(cls, value: str) -> str:
+        if not is_valid_id("project", value):
+            raise ValueError("project_id must be proj_<ULID26>")
+        return value
+
+
+class Violation(StrictModel):
+    code: str
+    file: str
+    line: int
+    kind: str
+    message: str
+    suggestion: str | None = None
+    unit_id: str | None = None
+
+
+class Unsupported(StrictModel):
+    file: str
+    line: int
+    kind: str
+    message: str
+
+
+class MarkerError(StrictModel):
+    file: str
+    line: int
+    marker: str
+
+
+UnitStatus = Literal["new", "translated", "approved", "changed", "review-required", "deleted"]
+
+
+class TranslationText(StrictModel):
+    lang: str
+    text: str
+
+
+class TranslationOrigin(StrictModel):
+    model: str | None = None
+    engine: str | None = None
+    config_hash: str | None = None
+    cache: Literal["hit", "miss"] | None = None
+
+
+class LedgerUnit(StrictModel):
+    id: str
+    kind: str
+    path: str
+    structure_path: str | None = None
+    message_key: str | None = None
+    source_hash: str
+    status: UnitStatus = "new"
+    current_translation: TranslationText | None = None
+    origin: TranslationOrigin | None = None
+
+    @field_validator("id")
+    @classmethod
+    def _validate_id(cls, value: str) -> str:
+        if not is_valid_id("translation_unit", value):
+            raise ValueError("translation unit id must be cs_<ULID26>")
+        return value
+
+
+class Ledger(StrictModel):
+    schema_version: int = 1
+    project_id: str
+    units: list[LedgerUnit] = Field(default_factory=list)
+
+    @field_validator("project_id")
+    @classmethod
+    def _validate_project_id(cls, value: str) -> str:
+        if not is_valid_id("project", value):
+            raise ValueError("project_id must be proj_<ULID26>")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_unique(self) -> Ledger:
+        ids = [unit.id for unit in self.units]
+        if len(ids) != len(set(ids)):
+            raise ValueError("duplicate translation unit id")
+        return self
+
+
+class TranslationEngineInfo(StrictModel):
+    name: str
+    version: str = ""
+    configuration_hash: str = ""
+
+
+class Manifest(StrictModel):
+    schema_version: int = 1
+    manifest_id: str
+    project_id: str
+    source_commit: str | None = None
+    source_hash: str
+    language: str
+    glossary_hash: str
+    translation_memory_version: str
+    translation_engine: TranslationEngineInfo
+    generator_version: str
+    checks: list[str]
+    generated_at: str
+
+    @field_validator("manifest_id")
+    @classmethod
+    def _validate_manifest_id(cls, value: str) -> str:
+        if not is_valid_id("manifest", value):
+            raise ValueError("manifest_id must be man_<ULID26>")
+        return value
+
+    @field_validator("project_id")
+    @classmethod
+    def _validate_project_id(cls, value: str) -> str:
+        if not is_valid_id("project", value):
+            raise ValueError("project_id must be proj_<ULID26>")
+        return value
+
+
+class CheckResult(StrictModel):
+    id: str
+    name: str
+    passed: bool
+    details: list[str] = Field(default_factory=list)
+
+
+class VerifyReport(StrictModel):
+    schema_version: int = 1
+    language: str
+    suite: str
+    passed: bool
+    checks: list[CheckResult] = Field(default_factory=list)
+    generated_at: str
+
+
+class OverrideEntry(StrictModel):
+    unit_id: str
+    text: str
+    note: str | None = None
+
+    @field_validator("unit_id")
+    @classmethod
+    def _validate_unit_id(cls, value: str) -> str:
+        if not is_valid_id("translation_unit", value):
+            raise ValueError("unit_id must be cs_<ULID26>")
+        return value
+
+
+class OverrideFile(StrictModel):
+    schema_version: int = 1
+    project_id: str
+    language: str
+    entries: list[OverrideEntry] = Field(default_factory=list)
+
+    @field_validator("project_id")
+    @classmethod
+    def _validate_project_id(cls, value: str) -> str:
+        if not is_valid_id("project", value):
+            raise ValueError("project_id must be proj_<ULID26>")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_unique(self) -> OverrideFile:
+        ids = [entry.unit_id for entry in self.entries]
+        if len(ids) != len(set(ids)):
+            raise ValueError("duplicate override unit_id")
+        return self

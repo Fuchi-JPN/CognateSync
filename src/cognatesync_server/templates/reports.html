@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}CognateSync レポート{% endblock %}
+{% block content %}
+<h1>レポート</h1>
+{% for entry in entries %}
+<div class="card">
+  <h2>{{ entry.name }}</h2>
+  {% if entry.data.checks %}
+  <table>
+    <tr><th>ID</th><th>名称</th><th>結果</th><th>詳細</th></tr>
+    {% for check in entry.data.checks %}
+    <tr>
+      <td>{{ check.id }}</td>
+      <td>{{ check.name }}</td>
+      <td><span class="badge {% if check.passed %}ok{% else %}fail{% endif %}">{{ "PASS" if check.passed else "FAIL" }}</span></td>
+      <td>{% for detail in check.details[:3] %}<div>{{ detail }}</div>{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% elif entry.data.summary %}
+  <pre>{{ entry.data.summary | tojson(indent=2) }}</pre>
+  {% else %}
+  <pre>{{ entry.data | tojson(indent=2) }}</pre>
+  {% endif %}
+</div>
+{% else %}
+<p class="muted">レポートはありません</p>
+{% endfor %}
+{% endblock %}

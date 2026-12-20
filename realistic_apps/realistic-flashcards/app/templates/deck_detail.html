@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ deck.name }}</h1>
+<p>
+  <a href="/">{{ t("button.back_to_decks") }}</a>
+  <a href="/decks/{{ deck.id }}/review">{{ t("button.review") }}</a>
+</p>
+<p class="stats">
+  <span data-testid="stat-total">{{ t("label.total_cards") }}: {{ total }}</span>
+  <span data-testid="stat-due">{{ t("label.due_today") }}: {{ due }}</span>
+  <span data-testid="stat-reviews">{{ t("label.reviews_today") }}: {{ reviews }}</span>
+</p>
+<h2>{{ t("page.cards") }}</h2>
+<form method="post" action="/decks/{{ deck.id }}/cards">
+  <label for="card-front">{{ t("label.front") }}</label>
+  <input id="card-front" name="front" data-testid="card-front">
+  <label for="card-back">{{ t("label.back") }}</label>
+  <input id="card-back" name="back" data-testid="card-back">
+  <button type="submit">{{ t("button.add_card") }}</button>
+</form>
+<table>
+  <thead>
+    <tr>
+      <th>{{ t("label.front") }}</th>
+      <th>{{ t("label.back") }}</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for card in cards %}
+    <tr data-testid="card-row">
+      <td>{{ card.front }}</td>
+      <td>{{ card.back }}</td>
+      <td>
+        <form method="post" action="/cards/{{ card.id }}/delete" data-testid="delete-card">
+          <button type="submit">{{ t("button.delete") }}</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="3">{{ t("hint.no_cards") }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

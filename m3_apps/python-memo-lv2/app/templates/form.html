@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ action }}">
+    <label>{{ t("label.title") }} <input name="title" value="{% if memo %}{{ memo.title }}{% endif %}"></label>
+    <label>{{ t("label.body") }} <textarea name="body">{% if memo %}{{ memo.body }}{% endif %}</textarea></label>
+    <button type="submit">{{ t("button.save") }}</button>
+  </form>
+</body>
+</html>

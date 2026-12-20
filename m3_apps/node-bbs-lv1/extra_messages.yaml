@@ -1,0 +1,5 @@
+messages:
+  app.title: Bulletin Board
+  button.post: Post
+  label.message: Message
+  label.name: Name

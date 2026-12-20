@@ -1,0 +1,11 @@
+messages:
+  app.title: Inventory Manager
+  button.add: Add
+  button.delete: Delete
+  button.edit: Edit
+  button.new: New item
+  button.save: Save
+  label.name: Name
+  label.stock: Stock
+  label.threshold: Threshold
+  message.not_found: The requested page was not found.

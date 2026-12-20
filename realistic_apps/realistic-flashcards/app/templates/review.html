@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t("page.review") }}</h1>
+{% if card %}
+<div class="card">
+  <div data-testid="review-front">{{ card.front }}</div>
+</div>
+{% if show_back %}
+<div class="card">
+  <div data-testid="review-back">{{ card.back }}</div>
+</div>
+<form method="post" action="/decks/{{ deck.id }}/review/grade">
+  <input type="hidden" name="card_id" value="{{ card.id }}">
+  <button type="submit" name="grade" value="again" data-testid="grade-again">{{ t("grade.again") }}</button>
+</form>
+<form method="post" action="/decks/{{ deck.id }}/review/grade">
+  <input type="hidden" name="card_id" value="{{ card.id }}">
+  <button type="submit" name="grade" value="hard" data-testid="grade-hard">{{ t("grade.hard") }}</button>
+</form>
+<form method="post" action="/decks/{{ deck.id }}/review/grade">
+  <input type="hidden" name="card_id" value="{{ card.id }}">
+  <button type="submit" name="grade" value="good" data-testid="grade-good">{{ t("grade.good") }}</button>
+</form>
+<form method="post" action="/decks/{{ deck.id }}/review/grade">
+  <input type="hidden" name="card_id" value="{{ card.id }}">
+  <button type="submit" name="grade" value="easy" data-testid="grade-easy">{{ t("grade.easy") }}</button>
+</form>
+{% else %}
+<form method="post" action="/decks/{{ deck.id }}/review/show">
+  <input type="hidden" name="card_id" value="{{ card.id }}">
+  <button type="submit" data-testid="show-answer">{{ t("button.show_answer") }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

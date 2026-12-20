@@ -1,0 +1,150 @@
+"""OpenAI-compatible translation engine adapter (PLaMo-capable)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from cognatesync_core.config import canonical_json
+from cognatesync_core.models import TranslationConfig
+
+
+class TranslationError(Exception):
+    """Raised when a translation request fails or is invalid."""
+
+
+@dataclass
+class TranslationRequest:
+    unit_id: str
+    text: str
+    source_lang: str
+    target_lang: str
+    kind: str
+    glossary: list[dict[str, str]] = field(default_factory=list)
+    context: str | None = None
+    form: str | None = None
+
+
+@dataclass
+class TranslationResponse:
+    text: str
+    finish_reason: str
+    model: str
+
+
+class TranslationEngine(Protocol):
+    def translate(self, request: TranslationRequest) -> TranslationResponse: ...
+
+    def config_hash(self) -> str: ...
+
+
+def translation_config_hash(config: TranslationConfig) -> str:
+    payload = config.model_dump(mode="json")
+    return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
+
+
+class OpenAICompatibleEngine:
+    """Chat Completions adapter.
+
+    ``params.mode`` selects the request shape:
+    - ``plain`` (default): messages only (for translation-specific endpoints)
+    - ``plamo_chat_template``: adds ``chat_template_kwargs`` (PLaMo 3 Translate)
+    """
+
+    def __init__(self, config: TranslationConfig) -> None:
+        self.config = config
+        endpoint = config.endpoint.rstrip("/")
+        if endpoint and not endpoint.endswith("/chat/completions"):
+            endpoint = endpoint + "/chat/completions"
+        self.endpoint = endpoint
+        self.params: dict[str, Any] = dict(config.params)
+        self.mode = str(self.params.get("mode", "plain"))
+
+    def config_hash(self) -> str:
+        return translation_config_hash(self.config)
+
+    def _api_key(self) -> str:
+        env_name = self.config.api_key_env
+        if not env_name:
+            return ""
+        value = os.environ.get(env_name)
+        if not value:
+            raise TranslationError(f"missing API key environment variable: {env_name}")
+        return value
+
+    def build_payload(self, request: TranslationRequest, max_tokens: int) -> dict[str, Any]:
+        if not self.endpoint:
+            raise TranslationError("translation endpoint is not configured")
+        payload: dict[str, Any] = {
+            "model": self.config.model,
+            "messages": [{"role": "user", "content": request.text}],
+            "temperature": self.params.get("temperature", 0),
+            "max_tokens": max_tokens,
+        }
+        stop = self.params.get("stop")
+        if stop:
+            payload["stop"] = stop
+        if self.mode == "plamo_chat_template":
+            template_kwargs: dict[str, Any] = {
+                "target_lang": request.target_lang,
+                "source_lang": request.source_lang,
+            }
+            if request.context:
+                template_kwargs["context"] = request.context
+            if request.glossary:
+                template_kwargs["glossary"] = request.glossary
+            if request.form:
+                template_kwargs["form"] = request.form
+            payload["chat_template_kwargs"] = template_kwargs
+        return payload
+
+    def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
+        data = json.dumps(payload).encode("utf-8")
+        headers = {"Content-Type": "application/json"}
+        api_key = self._api_key()
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        request = urllib.request.Request(self.endpoint, data=data, headers=headers)
+        timeout = float(self.params.get("timeout", 600))
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:500]
+            raise TranslationError(f"translation API HTTP {exc.code}: {body}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise TranslationError(f"translation API request failed: {exc}") from exc
+
+    def translate(self, request: TranslationRequest) -> TranslationResponse:
+        base_max_tokens = int(self.params.get("max_tokens", 1024))
+        max_tokens = base_max_tokens
+        for attempt in range(2):
+            payload = self.build_payload(request, max_tokens)
+            data = self._post(payload)
+            try:
+                choice = data["choices"][0]
+                text = choice["message"]["content"]
+                finish = choice.get("finish_reason") or ""
+            except (KeyError, IndexError, TypeError) as exc:
+                raise TranslationError(f"unexpected translation API response: {data!r}") from exc
+            if finish == "length" and attempt == 0:
+                max_tokens = base_max_tokens * 2
+                continue
+            if finish != "stop":
+                raise TranslationError(
+                    f"translation did not finish cleanly (finish_reason={finish!r})"
+                )
+            return TranslationResponse(text=text, finish_reason=finish, model=self.config.model)
+        raise TranslationError("translation truncated after retry (finish_reason=length)")
+
+
+def create_engine(config: TranslationConfig) -> TranslationEngine:
+    """Create the configured translation engine adapter."""
+    if config.engine in ("openai_compatible", "openai-compatible", "openai"):
+        return OpenAICompatibleEngine(config)
+    raise TranslationError(f"unknown translation engine: {config.engine!r}")

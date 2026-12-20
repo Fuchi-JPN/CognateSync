@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}CognateSync 対訳資産{% endblock %}
+{% block content %}
+<h1>対訳資産</h1>
+<h2>用語集 ({{ glossary.terms | length }})</h2>
+<table>
+  <tr><th>ID</th><th>原文</th><th>訳語</th><th>識別子</th><th>状態</th><th>備考</th></tr>
+  {% for term in glossary.terms %}
+  <tr>
+    <td><code>{{ term.id }}</code></td>
+    <td>{% for lang, text in term.source.items() %}{{ lang }}: {{ text }} {% endfor %}</td>
+    <td>{% for lang, text in term.target.items() %}{{ lang }}: {{ text }} {% endfor %}</td>
+    <td>{{ term.identifier or "-" }}</td>
+    <td><span class="badge">{{ term.status }}</span></td>
+    <td>{{ term.note or "" }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">用語はありません</td></tr>
+  {% endfor %}
+</table>
+
+{% for lang, messages in catalogs.items() %}
+<h2>メッセージカタログ ({{ lang }}, {{ messages | length }})</h2>
+<table>
+  <tr><th>キー</th><th>本文</th><th>プレースホルダ</th><th>状態</th></tr>
+  {% for message in messages %}
+  <tr>
+    <td><code>{{ message.key }}</code></td>
+    <td>{{ message.text }}</td>
+    <td>{{ message.placeholders | join(", ") }}</td>
+    <td><span class="badge">{{ message.status }}</span></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4" class="muted">メッセージはありません</td></tr>
+  {% endfor %}
+</table>
+{% endfor %}
+{% endblock %}

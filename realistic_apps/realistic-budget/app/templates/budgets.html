@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ t("heading.budgets") }}</h2>
+<p>
+  <a href="/budgets?month={{ previous_month }}">{{ t("nav.previous_month") }}</a>
+  <a href="/budgets?month={{ next_month }}">{{ t("nav.next_month") }}</a>
+</p>
+<h3>{{ t("section.budgets") }}</h3>
+{% if budgets %}
+<div class="wrap">
+  <table>
+    <thead><tr><th>{{ t("label.category") }}</th><th>{{ t("label.budget") }}</th></tr></thead>
+    <tbody>
+      {% for budget in budgets %}
+      <tr><td>{{ category_labels[budget.category] }}</td><td data-testid="budget-amount-{{ budget.category }}">{{ budget.amount }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p data-testid="empty">{{ t("empty.budgets") }}</p>
+{% endif %}
+<h3>{{ t("section.set_budget") }}</h3>
+<form method="post" action="/budgets">
+  <label>{{ t("label.month") }} <input type="month" name="month" value="{{ form.month }}"></label>
+  <label>{{ t("label.category") }}
+    <select name="category">
+      {% for category in categories %}
+      <option value="{{ category }}" {% if form.category == category %}selected{% endif %}>{{ category_labels[category] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>{{ t("label.amount") }} <input type="text" name="amount" inputmode="numeric" value="{{ form.amount }}"></label>
+  <button type="submit">{{ t("button.save") }}</button>
+</form>
+{% endblock %}

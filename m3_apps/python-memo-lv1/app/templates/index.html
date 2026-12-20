@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if saved %}<p role="status">{{ t("spec.message.m004") }}</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/memos">
+    <label>{{ t("label.title") }} <input name="title"></label>
+    <label>{{ t("label.body") }} <textarea name="body"></textarea></label>
+    <button type="submit">{{ t("button.save") }}</button>
+  </form>
+  {% if memos|length > 0 %}
+  <ul>
+    {% for memo in memos %}
+    <li><strong>{{ memo.title }}</strong>: {{ memo.body }} ({{ memo.created_at }})</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ t("spec.message.m001") }}</p>
+  {% endif %}
+</body>
+</html>

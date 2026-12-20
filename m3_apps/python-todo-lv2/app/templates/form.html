@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ action }}">
+    <label>{{ t("label.title") }} <input name="title" value="{% if task %}{{ task.title }}{% endif %}"></label>
+    <label>{{ t("label.priority") }}
+      <select name="priority">
+        {% for p in ["high", "medium", "low"] %}
+        <option value="{{ p }}" {% if task and task.priority == p %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>{{ t("label.due_date") }} <input type="date" name="due_date" value="{% if task %}{{ task.due_date }}{% endif %}"></label>
+    <button type="submit">{{ t("button.save") }}</button>
+  </form>
+</body>
+</html>

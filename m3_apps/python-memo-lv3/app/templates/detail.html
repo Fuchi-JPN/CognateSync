@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ memo.title }}</h1>
+  <p>{{ memo.body }}</p>
+  <p>{{ memo.status }} / {{ memo.tags | join(",") }}</p>
+  {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if memo.status == "draft" %}
+  <form method="post" action="/memos/{{ memo.id }}/publish">
+    <button type="submit">{{ t("button.publish") }}</button>
+  </form>
+  {% else %}
+  <form method="post" action="/memos/{{ memo.id }}/unpublish">
+    <button type="submit">{{ t("button.unpublish") }}</button>
+  </form>
+  {% endif %}
+  <p><a href="/">{{ t("button.back") }}</a></p>
+</body>
+</html>

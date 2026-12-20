@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t("page.decks") }}</h1>
+<form method="post" action="/decks">
+  <label for="deck-name">{{ t("label.deck_name") }}</label>
+  <input id="deck-name" name="name" data-testid="deck-name">
+  <button type="submit">{{ t("button.create_deck") }}</button>
+</form>
+<table>
+  <thead>
+    <tr>
+      <th>{{ t("label.deck_name") }}</th>
+      <th>{{ t("label.cards") }}</th>
+      <th>{{ t("label.due") }}</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for deck in decks %}
+    <tr data-testid="deck-row">
+      <td><a href="/decks/{{ deck.id }}">{{ deck.name }}</a></td>
+      <td>{{ deck.card_count }}</td>
+      <td>{{ deck.due_count }}</td>
+      <td>
+        <a href="/decks/{{ deck.id }}/review">{{ t("button.review") }}</a>
+        <form method="post" action="/decks/{{ deck.id }}/delete" data-testid="delete-deck">
+          <button type="submit">{{ t("button.delete") }}</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4">{{ t("hint.no_decks") }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

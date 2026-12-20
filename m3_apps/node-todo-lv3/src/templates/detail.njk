@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ task.title }}</h1>
+  <p>{{ task.status }} / {{ task.priority }} / {{ task.due_date }}</p>
+  {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% for action in actions %}
+  <form method="post" action="/tasks/{{ task.id }}/status" style="display:inline">
+    <input type="hidden" name="new_status" value="{{ action.target }}">
+    <button type="submit">{{ action.label }}</button>
+  </form>
+  {% endfor %}
+  <p><a href="/">{{ t("button.back") }}</a></p>
+</body>
+</html>

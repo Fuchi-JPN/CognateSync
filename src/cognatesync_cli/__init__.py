@@ -1,0 +1,1 @@
+"""CognateSync command line interface."""

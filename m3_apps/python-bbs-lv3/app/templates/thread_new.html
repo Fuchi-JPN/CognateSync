@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/threads/new">
+    <label>{{ t("label.title") }} <input name="title"></label>
+    <button type="submit">{{ t("button.create") }}</button>
+  </form>
+  <p><a href="/">{{ t("button.back") }}</a></p>
+</body>
+</html>

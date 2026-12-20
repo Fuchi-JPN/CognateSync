@@ -1,0 +1,8 @@
+messages:
+  app.title: Weather Viewer
+  button.back: Back
+  button.favorite: Add to favorites
+  button.favorites: Favorites
+  button.search: Search
+  button.unfavorite: Remove from favorites
+  label.city: City

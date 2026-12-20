@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{% if is_edit %}{{ t("heading.edit_transaction") }}{% else %}{{ t("heading.new_transaction") }}{% endif %}</h2>
+<form method="post" action="{{ form_action }}">
+  <label>{{ t("label.date") }} <input type="date" name="date" value="{{ transaction['date'] }}"></label>
+  <label>{{ t("label.category") }}
+    <select name="category">
+      {% for category in categories %}
+      <option value="{{ category }}" {% if transaction['category'] == category %}selected{% endif %}>{{ category_labels[category] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>{{ t("label.amount") }} <input type="text" name="amount" inputmode="numeric" value="{{ transaction['amount'] }}"></label>
+  <label>{{ t("label.kind") }}
+    <select name="kind">
+      {% for kind in kinds %}
+      <option value="{{ kind }}" {% if transaction['kind'] == kind %}selected{% endif %}>{{ kind_labels[kind] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>{{ t("label.note") }} <input type="text" name="note" value="{{ transaction['note'] }}"></label>
+  <button type="submit">{% if is_edit %}{{ t("button.update") }}{% else %}{{ t("button.create") }}{% endif %}</button>
+</form>
+<p><a href="/transactions">{{ t("nav.back_to_list") }}</a></p>
+{% endblock %}

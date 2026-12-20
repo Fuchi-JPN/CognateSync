@@ -1,0 +1,825 @@
+{
+  "engine": {
+    "name": "plamo-3-translate-31b-MLX-4bit",
+    "endpoint": "http://192.0.2.20:1234/v1"
+  },
+  "units": 40,
+  "requests": 80,
+  "contract_ok": 80,
+  "contract_rate": 1.0,
+  "glossary_ok": 79,
+  "glossary_total": 80,
+  "glossary_rate": 0.9875,
+  "stability_ok": 10,
+  "stability_total": 10,
+  "stability_rate": 1.0,
+  "continuous_requests": 100,
+  "continuous_failures": 0,
+  "continuous_failure_rate": 0.0,
+  "total_eval_seconds": 151.4,
+  "avg_seconds_per_request": 1.892,
+  "continuous_seconds": 68.9,
+  "results": [
+    {
+      "id": "term-1",
+      "kind": "term",
+      "direction": "ja-en",
+      "source": "在庫",
+      "translation": "stock",
+      "elapsed": 1.419,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "term-1",
+      "kind": "term",
+      "direction": "en-ja",
+      "source": "stock",
+      "translation": "在庫",
+      "elapsed": 1.113,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "term-2",
+      "kind": "term",
+      "direction": "ja-en",
+      "source": "備品",
+      "translation": "equipment",
+      "elapsed": 1.335,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "term-2",
+      "kind": "term",
+      "direction": "en-ja",
+      "source": "equipment",
+      "translation": "備品",
+      "elapsed": 1.138,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "term-3",
+      "kind": "term",
+      "direction": "ja-en",
+      "source": "発注",
+      "translation": "Purchase Order",
+      "elapsed": 1.242,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "term-3",
+      "kind": "term",
+      "direction": "en-ja",
+      "source": "purchase order",
+      "translation": "発注",
+      "elapsed": 1.136,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "term-4",
+      "kind": "term",
+      "direction": "ja-en",
+      "source": "閾値",
+      "translation": "threshold",
+      "elapsed": 1.097,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "term-4",
+      "kind": "term",
+      "direction": "en-ja",
+      "source": "threshold",
+      "translation": "閾値",
+      "elapsed": 1.227,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "term-5",
+      "kind": "term",
+      "direction": "ja-en",
+      "source": "削除",
+      "translation": "Delete",
+      "elapsed": 1.124,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "term-5",
+      "kind": "term",
+      "direction": "en-ja",
+      "source": "delete",
+      "translation": "削除",
+      "elapsed": 1.142,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "message-1",
+      "kind": "message",
+      "direction": "ja-en",
+      "source": "表示する備品がありません。",
+      "translation": "No equipment to display.",
+      "elapsed": 1.503,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "message-1",
+      "kind": "message",
+      "direction": "en-ja",
+      "source": "No equipment to display.",
+      "translation": "表示する備品はありません。",
+      "elapsed": 1.701,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "message-2",
+      "kind": "message",
+      "direction": "ja-en",
+      "source": "選択した{count}件の備品を削除します。よろしいですか？",
+      "translation": "Are you sure you want to delete the {count} selected pieces of equipment?",
+      "elapsed": 2.282,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "message-2",
+      "kind": "message",
+      "direction": "en-ja",
+      "source": "Delete {count} selected items?",
+      "translation": "選択した{count}件を削除しますか？",
+      "elapsed": 1.931,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "message-3",
+      "kind": "message",
+      "direction": "ja-en",
+      "source": "品目名を入力してください。",
+      "translation": "Please enter the item name.",
+      "elapsed": 1.715,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "message-3",
+      "kind": "message",
+      "direction": "en-ja",
+      "source": "Enter an item name.",
+      "translation": "項目名を入力してください。",
+      "elapsed": 1.57,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "message-4",
+      "kind": "message",
+      "direction": "ja-en",
+      "source": "{count}件の備品を保存しました。",
+      "translation": "{count} pieces of equipment have been saved.",
+      "elapsed": 1.857,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "message-4",
+      "kind": "message",
+      "direction": "en-ja",
+      "source": "Saved {count} items of equipment.",
+      "translation": "{count}件の備品を保存しました。",
+      "elapsed": 2.044,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "message-5",
+      "kind": "message",
+      "direction": "ja-en",
+      "source": "保存に失敗しました。通信環境を確認して、もう一度お試しください。",
+      "translation": "Failed to save. Please check your connection and try again.",
+      "elapsed": 1.854,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "message-5",
+      "kind": "message",
+      "direction": "en-ja",
+      "source": "Failed to save. Check your network connection and try again.",
+      "translation": "保存に失敗しました。ネットワーク接続を確認して、もう一度お試しください。",
+      "elapsed": 2.143,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "comment-1",
+      "kind": "comment",
+      "direction": "ja-en",
+      "source": "予約済みの備品も、実在庫が少なければ警告対象に含める",
+      "translation": "Include reserved equipment in warnings if actual stock is low.",
+      "elapsed": 2.177,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "comment-1",
+      "kind": "comment",
+      "direction": "en-ja",
+      "source": "Include reserved equipment in warnings when actual stock is low.",
+      "translation": "実在庫が少ない場合の警告に予約済みの備品も含める。",
+      "elapsed": 2.41,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "comment-2",
+      "kind": "comment",
+      "direction": "ja-en",
+      "source": "`status == \"reserved\"` は予約済みを表す内部値なので翻訳しない",
+      "translation": "`status == \"reserved\"` is an internal value indicating \"reserved,\" so do not translate it.",
+      "elapsed": 2.97,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "comment-2",
+      "kind": "comment",
+      "direction": "en-ja",
+      "source": "Do not translate `status == \"reserved\"`; it is an internal value meaning reserved.",
+      "translation": "`status == \"reserved\"` は翻訳しないでください。予約済みを意味する内部的な値です。",
+      "elapsed": 3.08,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "comment-3",
+      "kind": "comment",
+      "direction": "ja-en",
+      "source": "0件のときは画面を表示せず、呼び出し元でエラーにする",
+      "translation": "If there are 0 items, do not display the screen and instead raise an error in the caller.",
+      "elapsed": 2.687,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "comment-3",
+      "kind": "comment",
+      "direction": "en-ja",
+      "source": "When the count is zero, do not show the screen; raise an error in the caller.",
+      "translation": "カウントがゼロの場合は画面を表示せず、呼び出し元でエラーを発生させる。",
+      "elapsed": 2.572,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "comment-4",
+      "kind": "comment",
+      "direction": "ja-en",
+      "source": "タイトルはメッセージカタログを通じて解決する",
+      "translation": "Resolve the title via the message catalog",
+      "elapsed": 1.626,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "comment-4",
+      "kind": "comment",
+      "direction": "en-ja",
+      "source": "Resolve the title through the message catalog.",
+      "translation": "タイトルをメッセージカタログ経由で解決する。",
+      "elapsed": 1.763,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "comment-5",
+      "kind": "comment",
+      "direction": "ja-en",
+      "source": "在庫数が閾値以下の備品を抽出する",
+      "translation": "Extract equipment with stock levels at or below the threshold",
+      "elapsed": 2.03,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "comment-5",
+      "kind": "comment",
+      "direction": "en-ja",
+      "source": "Extract equipment whose stock is at or below the threshold.",
+      "translation": "在庫が閾値以下の備品を抽出する。",
+      "elapsed": 1.873,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "docstring-1",
+      "kind": "docstring",
+      "direction": "ja-en",
+      "source": "在庫数が閾値以下の備品を抽出する。\n\nArgs:\n    items: 備品レコードの一覧。\n    threshold: 警告を表示する在庫数の閾値。\n\nReturns:\n    警告対象の備品レコードの一覧。\n",
+      "translation": "Filter equipment with stock levels at or below the threshold.\n\nArgs:\n    items: List of equipment records.\n    threshold: Stock level threshold to trigger a warning.\n\nReturns:\n    List of equipment records that require warnings.",
+      "elapsed": 6.305,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "docstring-1",
+      "kind": "docstring",
+      "direction": "en-ja",
+      "source": "Filter equipment whose stock is at or below the threshold.\n\nArgs:\n    items: List of equipment records.\n    threshold: Stock threshold for warnings.\n\nReturns:\n    List of equipment records to warn about.\n",
+      "translation": "在庫が閾値以下の備品をフィルタリングします。\n\nArgs:\n    items: 備品レコードのリスト。\n    threshold: 警告対象とする在庫の閾値。\n\nReturns:\n    警告対象の備品レコードのリスト。",
+      "elapsed": 7.485,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "docstring-2",
+      "kind": "docstring",
+      "direction": "ja-en",
+      "source": "利用者に表示する削除確認メッセージを組み立てる。",
+      "translation": "Construct the deletion confirmation message to be displayed to the user.",
+      "elapsed": 2.081,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "docstring-2",
+      "kind": "docstring",
+      "direction": "en-ja",
+      "source": "Build the deletion confirmation message shown to the user.",
+      "translation": "ユーザーに表示される削除確認メッセージを作成してください。",
+      "elapsed": 1.723,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "docstring-3",
+      "kind": "docstring",
+      "direction": "ja-en",
+      "source": "保存処理を再試行できるか判定する。",
+      "translation": "Determine whether the save operation can be retried.",
+      "elapsed": 2.148,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "docstring-3",
+      "kind": "docstring",
+      "direction": "en-ja",
+      "source": "Determine whether the save operation can be retried.",
+      "translation": "保存操作を再試行可能かどうか判定する。",
+      "elapsed": 1.85,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "docstring-4",
+      "kind": "docstring",
+      "direction": "ja-en",
+      "source": "Flaskアプリケーションを作成する。",
+      "translation": "Create a Flask application.",
+      "elapsed": 1.543,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "docstring-4",
+      "kind": "docstring",
+      "direction": "en-ja",
+      "source": "Create the Flask application.",
+      "translation": "Flaskアプリケーションを作成します。",
+      "elapsed": 1.514,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "docstring-5",
+      "kind": "docstring",
+      "direction": "ja-en",
+      "source": "英語のメッセージカタログをlocales/en.jsonから読み込む。",
+      "translation": "Load the English message catalog from locales/en.json.",
+      "elapsed": 2.372,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "docstring-5",
+      "kind": "docstring",
+      "direction": "en-ja",
+      "source": "Load the English message catalog from locales/en.json.",
+      "translation": "locales/en.json から英語のメッセージカタログを読み込みます。",
+      "elapsed": 2.576,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "document-1",
+      "kind": "document",
+      "direction": "ja-en",
+      "source": "このアプリケーションは備品の在庫を管理するための小さなWebアプリケーションです。",
+      "translation": "This is a small web application for managing equipment stock.",
+      "elapsed": 2.287,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "document-1",
+      "kind": "document",
+      "direction": "en-ja",
+      "source": "This application is a small web application for managing equipment stock.",
+      "translation": "このアプリケーションは、備品の在庫を管理する小規模なWebアプリケーションです。",
+      "elapsed": 2.268,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "document-2",
+      "kind": "document",
+      "direction": "ja-en",
+      "source": "在庫数が閾値を下回ると、一覧画面に警告が表示されます。",
+      "translation": "When the stock level falls below the threshold, a warning is displayed on the list screen.",
+      "elapsed": 2.714,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "document-2",
+      "kind": "document",
+      "direction": "en-ja",
+      "source": "When stock falls below the threshold, a warning is shown on the list screen.",
+      "translation": "在庫が閾値を下回ると、一覧画面に警告が表示されます。",
+      "elapsed": 2.365,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "document-3",
+      "kind": "document",
+      "direction": "ja-en",
+      "source": "テストはリポジトリのルートで pytest を実行して確認します。",
+      "translation": "Run pytest at the root of the repository to run the tests.",
+      "elapsed": 2.164,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "document-3",
+      "kind": "document",
+      "direction": "en-ja",
+      "source": "Run pytest from the repository root to run the tests.",
+      "translation": "リポジトリのルートから pytest を実行してテストを実行してください。",
+      "elapsed": 3.302,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "document-4",
+      "kind": "document",
+      "direction": "ja-en",
+      "source": "設定は config.yaml に記述し、環境変数で上書きできます。",
+      "translation": "Settings are specified in config.yaml and can be overridden via environment variables.",
+      "elapsed": 2.394,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "document-4",
+      "kind": "document",
+      "direction": "en-ja",
+      "source": "Configuration is written in config.yaml and can be overridden by environment variables.",
+      "translation": "設定は config.yaml に記述されており、環境変数で上書き可能です。",
+      "elapsed": 2.56,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "document-5",
+      "kind": "document",
+      "direction": "ja-en",
+      "source": "このプロジェクトはMITライセンスの下で公開されています。",
+      "translation": "This project is released under the MIT License.",
+      "elapsed": 1.699,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "document-5",
+      "kind": "document",
+      "direction": "en-ja",
+      "source": "This project is released under the MIT license.",
+      "translation": "このプロジェクトはMITライセンスの下で公開されています。",
+      "elapsed": 1.902,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-text-1",
+      "kind": "template-text",
+      "direction": "ja-en",
+      "source": "備品を検索",
+      "translation": "Search for equipment",
+      "elapsed": 1.358,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-text-1",
+      "kind": "template-text",
+      "direction": "en-ja",
+      "source": "Search equipment",
+      "translation": "備品を検索",
+      "elapsed": 1.55,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-text-2",
+      "kind": "template-text",
+      "direction": "ja-en",
+      "source": "表示する備品がありません。",
+      "translation": "No equipment to display.",
+      "elapsed": 1.52,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-text-2",
+      "kind": "template-text",
+      "direction": "en-ja",
+      "source": "No equipment to display.",
+      "translation": "表示する備品はありません。",
+      "elapsed": 1.405,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-text-3",
+      "kind": "template-text",
+      "direction": "ja-en",
+      "source": "在庫一覧",
+      "translation": "Stock List",
+      "elapsed": 1.154,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-text-3",
+      "kind": "template-text",
+      "direction": "en-ja",
+      "source": "Inventory list",
+      "translation": "在庫一覧",
+      "elapsed": 1.246,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-text-4",
+      "kind": "template-text",
+      "direction": "ja-en",
+      "source": "変更を保存",
+      "translation": "Save changes",
+      "elapsed": 1.21,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-text-4",
+      "kind": "template-text",
+      "direction": "en-ja",
+      "source": "Save changes",
+      "translation": "変更を保存",
+      "elapsed": 1.302,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-text-5",
+      "kind": "template-text",
+      "direction": "ja-en",
+      "source": "削除の確認",
+      "translation": "Confirm Deletion",
+      "elapsed": 1.436,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-text-5",
+      "kind": "template-text",
+      "direction": "en-ja",
+      "source": "Confirm deletion",
+      "translation": "削除を確認",
+      "elapsed": 1.582,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-attribute-1",
+      "kind": "template-attribute",
+      "direction": "ja-en",
+      "source": "在庫検索",
+      "translation": "Search Inventory",
+      "elapsed": 1.177,
+      "error": null,
+      "contract": "ok",
+      "glossary": "violation"
+    },
+    {
+      "id": "template-attribute-1",
+      "kind": "template-attribute",
+      "direction": "en-ja",
+      "source": "Search inventory",
+      "translation": "在庫を検索",
+      "elapsed": 1.277,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-attribute-2",
+      "kind": "template-attribute",
+      "direction": "ja-en",
+      "source": "備品名を入力",
+      "translation": "Enter equipment name",
+      "elapsed": 1.443,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-attribute-2",
+      "kind": "template-attribute",
+      "direction": "en-ja",
+      "source": "Enter equipment name",
+      "translation": "備品名を入力してください",
+      "elapsed": 1.438,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-attribute-3",
+      "kind": "template-attribute",
+      "direction": "ja-en",
+      "source": "備品一覧",
+      "translation": "Equipment List",
+      "elapsed": 2.428,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-attribute-3",
+      "kind": "template-attribute",
+      "direction": "en-ja",
+      "source": "Equipment list",
+      "translation": "備品一覧",
+      "elapsed": 1.293,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-attribute-4",
+      "kind": "template-attribute",
+      "direction": "ja-en",
+      "source": "閉じる",
+      "translation": "Close",
+      "elapsed": 1.105,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-attribute-4",
+      "kind": "template-attribute",
+      "direction": "en-ja",
+      "source": "Close",
+      "translation": "閉じる",
+      "elapsed": 1.108,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-attribute-5",
+      "kind": "template-attribute",
+      "direction": "ja-en",
+      "source": "削除",
+      "translation": "Delete",
+      "elapsed": 1.126,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "template-attribute-5",
+      "kind": "template-attribute",
+      "direction": "en-ja",
+      "source": "Delete",
+      "translation": "削除",
+      "elapsed": 1.091,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "log-message-1",
+      "kind": "log-message",
+      "direction": "ja-en",
+      "source": "在庫更新処理を開始します。",
+      "translation": "Starting the stock update process.",
+      "elapsed": 1.643,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "log-message-1",
+      "kind": "log-message",
+      "direction": "en-ja",
+      "source": "Starting the stock update process.",
+      "translation": "在庫更新処理を開始します。",
+      "elapsed": 1.51,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "log-message-2",
+      "kind": "log-message",
+      "direction": "ja-en",
+      "source": "{count}件の備品を保存しました。",
+      "translation": "{count} pieces of equipment have been saved.",
+      "elapsed": 1.849,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "log-message-2",
+      "kind": "log-message",
+      "direction": "en-ja",
+      "source": "Saved {count} items of equipment.",
+      "translation": "{count}件の備品を保存しました。",
+      "elapsed": 1.929,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "log-message-3",
+      "kind": "log-message",
+      "direction": "ja-en",
+      "source": "在庫数が閾値を下回りました。",
+      "translation": "The stock level has fallen below the threshold.",
+      "elapsed": 1.91,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "log-message-3",
+      "kind": "log-message",
+      "direction": "en-ja",
+      "source": "Stock fell below the threshold.",
+      "translation": "在庫が閾値を下回った。",
+      "elapsed": 2.084,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "log-message-4",
+      "kind": "log-message",
+      "direction": "ja-en",
+      "source": "削除処理を完了しました。",
+      "translation": "The deletion process is complete.",
+      "elapsed": 1.526,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "log-message-4",
+      "kind": "log-message",
+      "direction": "en-ja",
+      "source": "Deletion completed.",
+      "translation": "削除が完了しました。",
+      "elapsed": 1.432,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "log-message-5",
+      "kind": "log-message",
+      "direction": "ja-en",
+      "source": "再試行します。",
+      "translation": "I'll try again.",
+      "elapsed": 1.739,
+      "error": null,
+      "contract": "ok"
+    },
+    {
+      "id": "log-message-5",
+      "kind": "log-message",
+      "direction": "en-ja",
+      "source": "Retrying.",
+      "translation": "再試行します。",
+      "elapsed": 1.477,
+      "error": null,
+      "contract": "ok"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+schema_version: 1
+project_id: proj_01JQ9A2B3C4D5E6F7G8H9J0K1M
+language: en
+messages:
+- key: inventory.title
+  text: Equipment Inventory
+  placeholders: []
+  status: approved
+- key: inventory.search_placeholder
+  text: Search inventory
+  placeholders: []
+  status: approved
+- key: inventory.empty_message
+  text: No equipment to display.
+  placeholders: []
+  status: approved
+- key: inventory.delete_confirm
+  text: 'Delete {count} selected items?'
+  placeholders:
+  - count
+  status: approved

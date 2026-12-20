@@ -1,0 +1,4 @@
+messages:
+  app.title: Weather Viewer
+  button.show: Show
+  label.city: City

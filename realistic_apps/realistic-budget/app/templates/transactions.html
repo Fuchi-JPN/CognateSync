@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ t("heading.transactions") }}</h2>
+<form method="get" action="/transactions">
+  <label>{{ t("label.month") }} <input type="month" name="month" value="{{ filter_month }}"></label>
+  <label>{{ t("label.category") }}
+    <select name="category">
+      <option value="">{{ t("category.all") }}</option>
+      {% for category in categories %}
+      <option value="{{ category }}" {% if filter_category == category %}selected{% endif %}>{{ category_labels[category] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>{{ t("label.kind") }}
+    <select name="kind">
+      <option value="">{{ t("kind.all") }}</option>
+      {% for kind in kinds %}
+      <option value="{{ kind }}" {% if filter_kind == kind %}selected{% endif %}>{{ kind_labels[kind] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">{{ t("button.filter") }}</button>
+</form>
+{% if transactions %}
+<div class="wrap">
+  <table>
+    <thead><tr><th>{{ t("label.date") }}</th><th>{{ t("label.category") }}</th><th>{{ t("label.amount") }}</th><th>{{ t("label.kind") }}</th><th>{{ t("label.note") }}</th><th>{{ t("label.actions") }}</th></tr></thead>
+    <tbody>
+      {% for tx in transactions %}
+      <tr data-testid="transaction-row">
+        <td>{{ tx["date"] }}</td>
+        <td>{{ category_labels[tx["category"]] }}</td>
+        <td>{{ tx["amount"] }}</td>
+        <td>{{ kind_labels[tx["kind"]] }}</td>
+        <td>{{ tx["note"] }}</td>
+        <td>
+          <a href="/transactions/{{ tx['id'] }}/edit">{{ t("button.edit") }}</a>
+          <form method="post" action="/transactions/{{ tx['id'] }}/delete">
+            <button type="submit">{{ t("button.delete") }}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p data-testid="empty">{{ t("spec.message.m009") }}</p>
+{% endif %}
+<section>
+  <h3>{{ t("section.import") }}</h3>
+  <p>{{ t("import.hint") }}</p>
+  <form method="post" action="/import" enctype="multipart/form-data">
+    <label>{{ t("label.file") }} <input type="file" name="file" data-testid="import-file" accept=".csv"></label>
+    <button type="submit">{{ t("button.import") }}</button>
+  </form>
+</section>
+{% endblock %}

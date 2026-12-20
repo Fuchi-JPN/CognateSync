@@ -1,0 +1,41 @@
+{
+  "total_cases": 30,
+  "results_count": 30,
+  "complete": true,
+  "missing": [],
+  "extra": [],
+  "final_completion": 30,
+  "final_completion_rate": 1.0,
+  "valid_l1": 30,
+  "pipeline_success": 30,
+  "pipeline_success_rate": 1.0,
+  "false_pass": 0,
+  "core_modifications": 0,
+  "python_success": 15,
+  "node_success": 15,
+  "manual_intervention": 0,
+  "manual_intervention_rate": 0.0,
+  "revision_scenarios_complete": 1,
+  "failure_codes": {
+    "none": 30
+  },
+  "audit_rounds_avg": 2.0,
+  "time_seconds_avg": 13.3,
+  "thresholds": {
+    "final_completion_rate": 0.8,
+    "pipeline_success_rate": 0.9,
+    "false_pass": 0,
+    "core_modifications": 0
+  },
+  "checks": {
+    "results_complete": true,
+    "final_completion_rate": true,
+    "pipeline_success_rate": true,
+    "no_false_pass": true,
+    "no_core_modifications": true,
+    "python_success": true,
+    "node_success": true,
+    "revision_scenario": true
+  },
+  "passed": true
+}

@@ -1,0 +1,10 @@
+messages:
+  app.title: Task Manager
+  button.add: Add
+  button.delete: Delete
+  button.edit: Edit
+  button.new: New task
+  button.save: Save
+  label.due_date: Due date
+  label.priority: Priority
+  label.title: Title

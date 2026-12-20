@@ -1,0 +1,27 @@
+schema_version: 1
+project_id: proj_01JQ9A2B3C4D5E6F7G8H9J0K1M
+name: sample-node-inventory
+source_lang: en
+target_langs:
+- ja
+reference_stack: node-express
+i18n:
+  function: t
+  catalog_dir: locales
+translation:
+  engine: openai_compatible
+  endpoint: http://192.0.2.20:1234/v1
+  model: plamo-3-translate-31b-MLX-4bit
+  api_key_env: PLAMO_API_KEY
+  params:
+    mode: plamo_chat_template
+    temperature: 0
+    max_tokens: 1024
+    stop:
+    - "<|plamo:tag|>"
+    - "<|plamo:bos|>"
+checks:
+  v5_commands:
+  - tsc -p tsconfig.json && node --test dist/tests/*.test.js
+  v6_commands:
+  - tsc -p tsconfig.json && node --test dist/tests/gui.test.js

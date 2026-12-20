@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ weather.city }}</h1>
+  <p>{{ weather.condition }} / {{ weather.temperature }} / {{ weather.humidity }}</p>
+  {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+  {% if favorite %}
+  <form method="post" action="/weather/{{ weather.city }}/unfavorite">
+    <button type="submit">{{ t("button.unfavorite") }}</button>
+  </form>
+  {% else %}
+  <form method="post" action="/weather/{{ weather.city }}/favorite">
+    <button type="submit">{{ t("button.favorite") }}</button>
+  </form>
+  {% endif %}
+  <p><a href="/">{{ t("button.back") }}</a></p>
+</body>
+</html>

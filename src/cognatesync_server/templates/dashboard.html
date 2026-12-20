@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}CognateSync 概要{% endblock %}
+{% block content %}
+<h1>プロジェクト概要</h1>
+<div class="card">
+  <div><strong>{{ config.name }}</strong> <span class="muted">({{ config.project_id }})</span></div>
+  <div>参考構成: <code>{{ config.reference_stack }}</code> / 言語: {{ config.source_lang }} → {{ config.target_langs | join(", ") }}</div>
+  <div>用語数: {{ glossary_terms }} / メッセージ: {% for lang, count in messages.items() %}{{ lang }}={{ count }} {% endfor %}</div>
+  <div>翻訳ユニット: {% for status, count in units.items() %}<span class="badge">{{ status }}: {{ count }}</span> {% else %}<span class="muted">なし</span>{% endfor %}</div>
+  <div>manifest: {% if manifest %}<code>{{ manifest.manifest_id }}</code> ({{ manifest.language }}, {{ manifest.generated_at }}){% else %}<span class="muted">未生成</span>{% endif %}</div>
+</div>
+
+<h2>最近のジョブ</h2>
+<div class="row" style="margin-bottom:10px">
+  {% for job_type in ["audit", "mirror", "verify", "package"] %}
+  <form method="post" action="/web/jobs" class="inline">
+    <input type="hidden" name="type" value="{{ job_type }}">
+    <button type="submit">{{ job_type }} を実行</button>
+  </form>
+  {% endfor %}
+</div>
+<table>
+  <tr><th>ID</th><th>種別</th><th>状態</th><th>言語</th><th>作成</th></tr>
+  {% for job in jobs %}
+  <tr>
+    <td><a href="/web/jobs/{{ job.id }}">{{ job.id }}</a></td>
+    <td>{{ job.type }}</td>
+    <td><span class="badge {% if job.status == 'succeeded' %}ok{% elif job.status in ('failed', 'unsupported') %}fail{% endif %}">{{ job.status }}</span></td>
+    <td>{{ job.language or "-" }}</td>
+    <td>{{ job.created_at }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="muted">ジョブはありません</td></tr>
+  {% endfor %}
+</table>
+<p class="muted">ジョブは <a href="/web/jobs">ジョブページ</a> から投入できます。CLI では <code>cognatesync serve</code> と <code>cognatesync job</code> を利用します。</p>
+{% endblock %}

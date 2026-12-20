@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t("app.title") }}</title>
+  <style>
+    body { font-family: sans-serif; max-width: 640px; margin: 16px auto; padding: 0 12px; }
+    form { margin: 8px 0; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 4px; text-align: left; }
+    .card { border: 1px solid #ccc; padding: 8px; margin: 8px 0; }
+    .stats span { display: inline-block; margin-right: 12px; }
+    .message { margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <div class="message" data-testid="message">{% if message %}{{ message }}{% endif %}</div>
+  {% block content %}{% endblock %}
+</body>
+</html>

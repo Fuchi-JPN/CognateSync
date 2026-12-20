@@ -1,0 +1,18 @@
+messages:
+  app.title: Othello
+  button.new: New game
+  button.undo: Undo
+  button.hint: Hint
+  label.difficulty: Difficulty
+  label.turn: Turn
+  label.status: Status
+  label.score: "Black {black} / White {white}"
+  difficulty.easy: Easy
+  difficulty.normal: Normal
+  difficulty.hard: Hard
+  turn.black: "Black (you)"
+  turn.white: "White (CPU)"
+  status.playing: Playing
+  status.black_win: You win
+  status.white_win: CPU wins
+  status.draw: Draw

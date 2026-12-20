@@ -1,0 +1,5 @@
+messages:
+  app.title: Task Manager
+  button.add: Add
+  button.delete: Delete
+  label.title: Title

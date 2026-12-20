@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  <p>{{ count_text }}</p>
+  {% if favorites|length > 0 %}
+  <ul>
+    {% for city in favorites %}<li>{{ city }}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ empty_text }}</p>
+  {% endif %}
+  <p><a href="/">{{ t("button.back") }}</a></p>
+</body>
+</html>

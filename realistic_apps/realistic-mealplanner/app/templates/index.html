@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ t("nav.recipes") }}</h2>
+<form method="get" action="/">
+  <label for="q">{{ t("label.search_name") }}</label>
+  <input id="q" type="search" name="q" value="{{ q }}" data-testid="search-name">
+  <label for="tag">{{ t("label.search_tag") }}</label>
+  <input id="tag" type="text" name="tag" value="{{ tag }}" data-testid="search-tag">
+  <button type="submit" data-testid="search-submit">{{ t("button.search") }}</button>
+</form>
+{% if recipes %}
+<ul>
+  {% for recipe in recipes %}
+  <li data-testid="recipe-row">
+    <a href="/recipes/{{ recipe.id }}">{{ recipe.name }}</a>
+    <span>{{ t("label.servings") }}: {{ recipe.servings }}</span>
+    {% if recipe.tags %}<span>{{ t("label.tags") }}: {{ recipe.tags }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

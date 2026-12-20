@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  <p><a href="/threads/new">{{ t("button.new") }}</a></p>
+  <ul>
+    {% for thread in threads %}
+    <li>
+      <a href="/threads/{{ thread.id }}">{{ thread.title }}</a>
+      ({{ thread.status }}, {{ thread.reply_count }})
+    </li>
+    {% endfor %}
+  </ul>
+</body>
+</html>

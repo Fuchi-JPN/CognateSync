@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  <p>{{ count_text }}</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/items">
+    <label>{{ t("label.name") }} <input name="name"></label>
+    <label>{{ t("label.stock") }} <input name="stock"></label>
+    <label>{{ t("label.threshold") }} <input name="threshold"></label>
+    <button type="submit">{{ t("button.add") }}</button>
+  </form>
+  <ul>
+    {% for item in items %}
+    <li>
+      <a href="/items/{{ item.id }}">{{ item.name }}</a> ({{ item.stock }})
+      {% if item.stock == 0 %}<strong>{{ out_of_stock_text }}</strong>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</body>
+</html>

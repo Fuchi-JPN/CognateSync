@@ -1,0 +1,517 @@
+"""V0-V8 verification."""
+
+from __future__ import annotations
+
+import ast
+import json
+import os
+import re
+import signal
+import subprocess
+import time
+import urllib.request
+from datetime import UTC, datetime
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from cognatesync_core.assets.glossary import glossary_hash, load_glossary
+from cognatesync_core.assets.ledger import ledger_hash, load_ledger_or_empty
+from cognatesync_core.assets.messages import load_messages
+from cognatesync_core.audit.rules import contains_cjk
+from cognatesync_core.audit.runner import discover_source_files, run_audit
+from cognatesync_core.config import load_config
+from cognatesync_core.extract.template_select import template_structure_for_stack
+from cognatesync_core.extract.typescript_adapter import strip_comments
+from cognatesync_core.mirror.runner import default_deploy_path, default_mirror_path
+from cognatesync_core.models import CheckResult, LedgerUnit, Manifest, VerifyReport
+from cognatesync_core.pipeline.rematch import rematch
+from cognatesync_core.pipeline.tree import source_tree_hash
+from cognatesync_core.pipeline.units import (
+    TranslatableUnit,
+    collect_units,
+    oriented_glossary,
+    protected_tokens,
+)
+from cognatesync_core.translate.engine import translation_config_hash
+from cognatesync_core.workspace import Workspace
+
+_TRACKING_RE = re.compile(r"cognate\s*:\s*id\s*=")
+_COMMAND_TIMEOUT = 600
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _run_commands(
+    commands: list[str], cwd: Path, env_extra: dict[str, str], label: str
+) -> list[str]:
+    errors: list[str] = []
+    if not commands:
+        return [f"{label}: no commands configured"]
+    for command in commands:
+        env = os.environ.copy()
+        env.update(env_extra)
+        env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+        try:
+            proc = subprocess.run(
+                command,
+                shell=True,
+                cwd=str(cwd),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=_COMMAND_TIMEOUT,
+            )
+        except subprocess.TimeoutExpired:
+            errors.append(f"{label}: timeout: {command}")
+            continue
+        if proc.returncode != 0:
+            tail = (proc.stdout + proc.stderr)[-1200:]
+            errors.append(f"{label}: command failed ({proc.returncode}): {command}\n{tail}")
+    return errors
+
+
+def _assignments(
+    workspace: Workspace,
+) -> tuple[list[tuple[TranslatableUnit, LedgerUnit]], object]:
+    config = load_config(workspace)
+    units = collect_units(workspace)
+    ledger = load_ledger_or_empty(workspace, config.project_id)
+    outcome = rematch(units, ledger, config.project_id)
+    return outcome.assignments, config
+
+
+def check_v0(workspace: Workspace, language: str, mirror: Path) -> CheckResult:
+    errors: list[str] = []
+    try:
+        config = load_config(workspace)
+        glossary = load_glossary(workspace)
+        en = load_messages(workspace, config.source_lang)
+        ja = load_messages(workspace, language)
+        ledger = load_ledger_or_empty(workspace, config.project_id)
+    except (ValidationError, OSError, ValueError) as exc:
+        return CheckResult(id="V0", name="asset integrity", passed=False, details=[str(exc)])
+    if ledger.project_id != config.project_id:
+        errors.append("ledger project_id mismatch")
+    en_keys = {message.key for message in en.messages}
+    for entry in ledger.units:
+        if entry.message_key and entry.message_key not in en_keys:
+            errors.append(
+                f"ledger unit {entry.id} references unknown message key {entry.message_key}"
+            )
+    if not mirror.is_dir():
+        errors.append(f"mirror directory not found: {mirror}")
+    else:
+        catalog_path = mirror / config.i18n.catalog_dir / f"{language}.json"
+        if not catalog_path.is_file():
+            errors.append(f"mirror catalog missing: {catalog_path}")
+    if not ja.messages and en.messages:
+        errors.append("target message catalog is empty")
+    details = errors or [
+        f"terms={len(glossary.terms)} messages={len(en.messages)} ledger_units={len(ledger.units)}"
+    ]
+    return CheckResult(id="V0", name="asset integrity", passed=not errors, details=details)
+
+
+def check_v1(workspace: Workspace, language: str) -> CheckResult:
+    errors: list[str] = []
+    audit = run_audit(workspace, fast=True)
+    if audit.unsupported:
+        errors.append(f"unsupported syntax: {len(audit.unsupported)}")
+    if audit.violations:
+        errors.append(f"audit violations: {len(audit.violations)}")
+    assignments, config = _assignments(workspace)
+    for unit, entry in assignments:
+        if entry.status == "review-required":
+            errors.append(f"review-required unit: {entry.id} ({unit.file}:{unit.line})")
+            continue
+        translation = entry.current_translation
+        if (
+            entry.status not in ("translated", "approved")
+            or translation is None
+            or translation.lang != language
+            or not translation.text.strip()
+        ):
+            errors.append(f"untranslated unit: {entry.id} ({unit.file}:{unit.line}, {unit.kind})")
+    try:
+        en = load_messages(workspace, config.source_lang)
+        ja = load_messages(workspace, language)
+    except (ValidationError, OSError, ValueError) as exc:
+        errors.append(f"message catalog error: {exc}")
+    else:
+        en_keys = {message.key for message in en.messages}
+        ja_map = {message.key: message for message in ja.messages}
+        for key in sorted(en_keys):
+            message = ja_map.get(key)
+            if message is None or not message.text.strip():
+                errors.append(f"untranslated message: {key}")
+        extra = sorted(set(ja_map) - en_keys)
+        if extra:
+            errors.append(f"extra target message keys: {extra}")
+    details = errors or [f"units={len(assignments)}"]
+    return CheckResult(id="V1", name="translation coverage", passed=not errors, details=details)
+
+
+def check_v2(workspace: Workspace, language: str) -> CheckResult:
+    errors: list[str] = []
+    assignments, _ = _assignments(workspace)
+    for unit, entry in assignments:
+        translation = entry.current_translation
+        if translation is None or translation.lang != language:
+            continue
+        source_tokens = protected_tokens(unit.text)
+        target_tokens = protected_tokens(translation.text)
+        if source_tokens != target_tokens:
+            errors.append(
+                f"protected tokens changed: {entry.id} ({unit.file}:{unit.line}) "
+                f"expected={dict(source_tokens)} actual={dict(target_tokens)}"
+            )
+    details = errors or ["all placeholders/protected tokens preserved"]
+    return CheckResult(id="V2", name="placeholder protection", passed=not errors, details=details)
+
+
+def check_v3(workspace: Workspace, language: str) -> CheckResult:
+    errors: list[str] = []
+    config = load_config(workspace)
+    glossary = load_glossary(workspace)
+    pairs = oriented_glossary(glossary, config.source_lang, language)
+    assignments, _ = _assignments(workspace)
+    for unit, entry in assignments:
+        translation = entry.current_translation
+        if translation is None or translation.lang != language:
+            continue
+        for pair in pairs:
+            if (
+                pair["source"].casefold() in unit.text.casefold()
+                and pair["target"] not in translation.text
+            ):
+                errors.append(
+                    f"glossary violation: {entry.id} ({unit.file}:{unit.line}) "
+                    f"expected '{pair['target']}' for '{pair['source']}'"
+                )
+    details = errors or [f"glossary pairs={len(pairs)}"]
+    return CheckResult(id="V3", name="glossary consistency", passed=not errors, details=details)
+
+
+def _normalized_ast(source: str) -> str:
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            body = getattr(node, "body", None)
+            if (
+                body
+                and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)
+            ):
+                body[0].value.value = "<DOCSTRING>"
+    return ast.dump(tree, include_attributes=False)
+
+
+def check_v4(workspace: Workspace, mirror: Path) -> CheckResult:
+    errors: list[str] = []
+    config = load_config(workspace)
+    python_files, template_files, script_files = discover_source_files(workspace)
+    if config.reference_stack != "node-express":
+        script_files = []
+    for path in python_files:
+        rel = path.relative_to(workspace.root).as_posix()
+        target = mirror / rel
+        if not target.is_file():
+            errors.append(f"{rel}: missing in mirror (parser=python, difference=missing-file)")
+            continue
+        try:
+            left = _normalized_ast(path.read_text(encoding="utf-8"))
+            right = _normalized_ast(target.read_text(encoding="utf-8"))
+        except SyntaxError as exc:
+            errors.append(f"{rel}: parse error (parser=python): {exc}")
+            continue
+        if left != right:
+            errors.append(f"{rel}: AST structure differs (parser=python, difference=ast-mismatch)")
+    for path in template_files:
+        rel = path.relative_to(workspace.root).as_posix()
+        target = mirror / rel
+        if not target.is_file():
+            errors.append(f"{rel}: missing in mirror (parser=jinja2, difference=missing-file)")
+            continue
+        try:
+            left = template_structure_for_stack(
+                path.read_text(encoding="utf-8"), config.reference_stack
+            )
+            right = template_structure_for_stack(
+                target.read_text(encoding="utf-8"), config.reference_stack
+            )
+        except Exception as exc:  # noqa: BLE001 - template errors are reported
+            errors.append(f"{rel}: template parse error (parser=jinja2): {exc}")
+            continue
+        if left != right:
+            errors.append(
+                f"{rel}: template structure differs (parser=jinja2, difference=structure-mismatch)"
+            )
+    for path in script_files:
+        rel = path.relative_to(workspace.root).as_posix()
+        target = mirror / rel
+        if not target.is_file():
+            errors.append(f"{rel}: missing in mirror (parser=typescript, difference=missing-file)")
+            continue
+        try:
+            left = strip_comments(path.read_text(encoding="utf-8"))
+            right = strip_comments(target.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001 - script errors are reported
+            errors.append(f"{rel}: script parse error (parser=typescript): {exc}")
+            continue
+        if left != right:
+            errors.append(
+                f"{rel}: code differs outside comments "
+                f"(parser=typescript, difference=code-mismatch)"
+            )
+    details = errors or [f"files={len(python_files) + len(template_files) + len(script_files)}"]
+    return CheckResult(id="V4", name="structural equivalence", passed=not errors, details=details)
+
+
+def check_v5(workspace: Workspace, language: str, mirror: Path) -> CheckResult:
+    config = load_config(workspace)
+    errors: list[str] = []
+    errors += _run_commands(
+        config.checks.v5_commands,
+        workspace.root,
+        {"COGNATESYNC_LANG": config.source_lang},
+        "V5(L1)",
+    )
+    errors += _run_commands(
+        config.checks.v5_commands, mirror, {"COGNATESYNC_LANG": language}, "V5(L2)"
+    )
+    details = errors or ["build/tests passed in L1 and L2"]
+    return CheckResult(id="V5", name="build and tests", passed=not errors, details=details)
+
+
+def check_v6(workspace: Workspace, language: str, mirror: Path) -> CheckResult:
+    config = load_config(workspace)
+    errors = _gui_errors(language, mirror, config, "V6(L2)")
+    details = errors or ["GUI checks passed in L2"]
+    return CheckResult(id="V6", name="Japanese GUI", passed=not errors, details=details)
+
+
+def _browser_check(language: str, root: Path, config) -> list[str]:
+    browser_config = config.checks.v6_browser
+    if browser_config is None:
+        return []
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return ["V6 browser: playwright is not installed"]
+    errors: list[str] = []
+    env = os.environ.copy()
+    env.update({"COGNATESYNC_LANG": language})
+    env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+    process = subprocess.Popen(
+        browser_config.command,
+        shell=True,
+        cwd=str(root),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        deadline = time.time() + browser_config.timeout_seconds
+        reachable = False
+        while time.time() < deadline:
+            if process.poll() is not None:
+                errors.append(f"V6 browser: server command exited early ({process.returncode})")
+                break
+            try:
+                with urllib.request.urlopen(browser_config.url, timeout=2) as response:
+                    if response.status < 500:
+                        reachable = True
+                        break
+            except Exception:  # noqa: BLE001 - poll until timeout
+                time.sleep(0.5)
+        if reachable:
+            with sync_playwright() as playwright:
+                launch_kwargs: dict = {"headless": True}
+                if browser_config.executable_path:
+                    launch_kwargs["executable_path"] = browser_config.executable_path
+                browser = playwright.chromium.launch(**launch_kwargs)
+                try:
+                    page = browser.new_page()
+                    page.goto(
+                        browser_config.url,
+                        wait_until="networkidle",
+                        timeout=browser_config.timeout_seconds * 1000,
+                    )
+                    html = page.content()
+                finally:
+                    browser.close()
+            for expected in browser_config.expect_text:
+                if expected not in html:
+                    errors.append(f"V6 browser: expected text not found: {expected!r}")
+            if not contains_cjk(html):
+                errors.append("V6 browser: page contains no Japanese text")
+        elif not errors:
+            errors.append(f"V6 browser: URL not reachable within {browser_config.timeout_seconds}s")
+    finally:
+        if process.poll() is None:
+            try:
+                os.killpg(os.getpgid(process.pid), signal.SIGTERM)
+            except (ProcessLookupError, PermissionError, OSError):
+                process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+    return errors
+
+
+def _gui_errors(language: str, root: Path, config, label: str) -> list[str]:
+    errors: list[str] = []
+    if config.checks.v6_commands:
+        errors += _run_commands(
+            config.checks.v6_commands, root, {"COGNATESYNC_LANG": language}, label
+        )
+    elif config.checks.v6_browser is None:
+        errors.append(f"{label}: no GUI checks configured")
+    errors += _browser_check(language, root, config)
+    return errors
+
+
+def check_v7(workspace: Workspace, language: str, deploy: Path) -> CheckResult:
+    config = load_config(workspace)
+    errors: list[str] = []
+    if not deploy.is_dir():
+        return CheckResult(
+            id="V7",
+            name="deployment integrity",
+            passed=False,
+            details=[f"deploy directory not found: {deploy}"],
+        )
+    if (deploy / ".cognatesync").exists():
+        errors.append(".cognatesync sidecar must not exist in L3")
+    python_files, template_files, script_files = discover_source_files(Workspace(deploy))
+    for path in python_files + template_files + script_files:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        if _TRACKING_RE.search(text):
+            errors.append(f"tracking annotation remains: {path.relative_to(deploy).as_posix()}")
+    manifest_path = deploy / "cognatesync-manifest.json"
+    if not manifest_path.is_file():
+        errors.append("deploy manifest missing")
+    else:
+        try:
+            manifest = Manifest.model_validate(
+                json.loads(manifest_path.read_text(encoding="utf-8"))
+            )
+            if manifest.project_id != config.project_id:
+                errors.append("manifest project_id mismatch")
+            if manifest.language != language:
+                errors.append("manifest language mismatch")
+            for check_id in ("V0", "V1", "V2", "V3", "V4", "V5", "V6"):
+                if check_id not in manifest.checks:
+                    errors.append(f"manifest missing check {check_id}")
+        except (ValidationError, ValueError, json.JSONDecodeError) as exc:
+            errors.append(f"invalid deploy manifest: {exc}")
+    errors += _run_commands(
+        config.checks.v5_commands, deploy, {"COGNATESYNC_LANG": language}, "V7(L3)"
+    )
+    errors += _gui_errors(language, deploy, config, "V7(L3-GUI)")
+    details = errors or ["L3 verified"]
+    return CheckResult(id="V7", name="deployment integrity", passed=not errors, details=details)
+
+
+def check_v8(workspace: Workspace, language: str) -> CheckResult:
+    errors: list[str] = []
+    if not workspace.manifest_path.is_file():
+        return CheckResult(
+            id="V8",
+            name="provenance and reproducibility",
+            passed=False,
+            details=["workspace manifest missing"],
+        )
+    try:
+        config = load_config(workspace)
+        manifest = Manifest.model_validate(
+            json.loads(workspace.manifest_path.read_text(encoding="utf-8"))
+        )
+        glossary = load_glossary(workspace)
+        ledger = load_ledger_or_empty(workspace, config.project_id)
+    except (ValidationError, OSError, ValueError, json.JSONDecodeError) as exc:
+        return CheckResult(
+            id="V8",
+            name="provenance and reproducibility",
+            passed=False,
+            details=[f"invalid manifest: {exc}"],
+        )
+    if manifest.project_id != config.project_id:
+        errors.append("manifest project_id mismatch")
+    if manifest.language != language:
+        errors.append("manifest language mismatch")
+    if manifest.source_hash != source_tree_hash(workspace):
+        errors.append("manifest source_hash does not match the current L1 tree")
+    if manifest.glossary_hash != glossary_hash(glossary):
+        errors.append("manifest glossary_hash does not match the current glossary")
+    if manifest.translation_engine.configuration_hash != translation_config_hash(
+        config.translation
+    ):
+        errors.append("manifest translation engine configuration_hash mismatch")
+    if manifest.translation_memory_version != ledger_hash(ledger):
+        errors.append("manifest translation_memory_version does not match the ledger")
+    try:
+        datetime.fromisoformat(manifest.generated_at)
+    except ValueError:
+        errors.append("manifest generated_at is not ISO-8601")
+    for check_id in ("V0", "V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8"):
+        if check_id not in manifest.checks:
+            errors.append(f"manifest missing check {check_id}")
+    if not manifest.generator_version:
+        errors.append("manifest generator_version missing")
+    details = errors or [f"manifest={manifest.manifest_id}"]
+    return CheckResult(
+        id="V8",
+        name="provenance and reproducibility",
+        passed=not errors,
+        details=details,
+    )
+
+
+def run_verify(
+    workspace: Workspace,
+    language: str,
+    *,
+    mirror_path: Path | None = None,
+    suite: str = "predeploy",
+    deploy_path: Path | None = None,
+) -> VerifyReport:
+    """Run the predeploy (V0-V6), deploy (V7-V8), or all checks."""
+    checks: list[CheckResult] = []
+    if suite in ("predeploy", "all"):
+        mirror = (
+            Path(mirror_path)
+            if mirror_path is not None
+            else default_mirror_path(workspace, language)
+        )
+        checks.append(check_v0(workspace, language, mirror))
+        checks.append(check_v1(workspace, language))
+        checks.append(check_v2(workspace, language))
+        checks.append(check_v3(workspace, language))
+        checks.append(check_v4(workspace, mirror))
+        checks.append(check_v5(workspace, language, mirror))
+        checks.append(check_v6(workspace, language, mirror))
+    if suite in ("deploy", "all"):
+        deploy = (
+            Path(deploy_path)
+            if deploy_path is not None
+            else default_deploy_path(workspace, language)
+        )
+        checks.append(check_v7(workspace, language, deploy))
+        checks.append(check_v8(workspace, language))
+    if not checks:
+        raise ValueError(f"unknown verification suite: {suite!r}")
+    return VerifyReport(
+        language=language,
+        suite=suite,
+        passed=all(check.passed for check in checks),
+        checks=checks,
+        generated_at=_now(),
+    )

@@ -1,0 +1,51 @@
+{
+  "case_id": "python-bbs-lv1",
+  "stack": "python-flask",
+  "topic": "bbs",
+  "level": "lv1",
+  "spec": "docs/m3/specs/bbs-lv1.md",
+  "l1_dev": "pass",
+  "l1_valid": true,
+  "l1_audit": {
+    "violations": 0,
+    "unsupported": 0
+  },
+  "l3_reported": true,
+  "checks": {
+    "V0": true,
+    "V1": true,
+    "V2": true,
+    "V3": true,
+    "V4": true,
+    "V5": true,
+    "V6": true,
+    "V7": true,
+    "V8": true
+  },
+  "final_completion": true,
+  "pipeline_success": true,
+  "false_pass": false,
+  "manual_intervention": false,
+  "manual_intervention_note": "",
+  "core_modifications": 0,
+  "audit_rounds": 2,
+  "failure_code": null,
+  "time_seconds": 13.3,
+  "manifest_id": "man_01MA7X81E2AM5R9EESFD1RB03B",
+  "notes": "stage1 mirror rc=0 summary={'language': 'ja', 'mirror': '/home/user/src/cognatesync-m3/cases/python-bbs-lv1-ja-mirror', 'translated': 2, 'reused': 17, 'review_required': 0, 'overridden': 0, 'catalog_approved': 4}; stage2 mirror rc=0 summary={'language': 'ja', 'mirror': '/home/user/src/cognatesync-m3/cases/python-bbs-lv1-ja-mirror', 'translated': 2, 'reused': 19, 'review_required': 0, 'overridden': 0, 'catalog_approved': 4}; stage3 mirror rc=0 moved_ids=4 preserved=True summary={'language': 'ja', 'mirror': '/home/user/src/cognatesync-m3/cases/python-bbs-lv1-ja-mirror', 'translated': 0, 'reused': 21, 'review_required': 0, 'overridden': 0, 'catalog_approved': 4}; stage4 mirror rc=0 summary={'language': 'ja', 'mirror': '/home/user/src/cognatesync-m3/cases/python-bbs-lv1-ja-mirror', 'translated': 1, 'reused': 20, 'review_required': 0, 'overridden': 0, 'catalog_approved': 4}; stage5 audit=0 mirror=0 verify=0 package=0",
+  "revision_scenario": {
+    "message_change": true,
+    "new_screen_or_message": true,
+    "file_move_id_preserved": true,
+    "comment_change_retranslated": true,
+    "unchanged_translation_reused": true,
+    "l2_l3_regenerated_verified": true
+  },
+  "cognatesync_commit": "",
+  "engine": {
+    "model": "plamo-3-translate-31b-MLX-4bit",
+    "endpoint": "http://192.0.2.20:1234/v1"
+  },
+  "started_at": null,
+  "finished_at": "2026-12-19T19:42:47.741382+00:00"
+}

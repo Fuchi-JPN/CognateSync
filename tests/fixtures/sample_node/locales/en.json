@@ -1,0 +1,8 @@
+{
+  "messages": [
+    {"key": "inventory.title", "text": "Equipment Inventory"},
+    {"key": "inventory.search_placeholder", "text": "Search inventory"},
+    {"key": "inventory.empty_message", "text": "No equipment to display."},
+    {"key": "inventory.delete_confirm", "text": "Delete {count} selected items?"}
+  ]
+}

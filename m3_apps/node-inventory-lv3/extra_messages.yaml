@@ -1,0 +1,13 @@
+messages:
+  app.title: Inventory Manager
+  button.add: Add
+  button.back: Back
+  button.in: Receive
+  button.out: Ship
+  label.name: Name
+  label.quantity: Quantity
+  label.stock: Stock
+  label.threshold: Threshold
+  message.name_required: Enter an item name.
+  message.stock_invalid: Enter a stock count of 0 or more.
+  message.threshold_invalid: Enter a threshold of 0 or more.

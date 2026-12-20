@@ -1,0 +1,41 @@
+# M3 realistic-complexity trial matrix (5 apps, python-flask reference stack)
+# These cases are intentionally larger and algorithmically deeper than the 30 M3
+# sample-level cases. Each is run end to end: spec -> L1 -> audit -> mirror ->
+# verify (V0-V8, including Playwright browser check) -> package -> L3 -> Playwright E2E.
+cases:
+  - id: realistic-othello
+    stack: python-flask
+    topic: othello
+    level: realistic
+    spec: docs/m3/specs/realistic/othello.md
+    port: 5091
+  - id: realistic-sudoku
+    stack: python-flask
+    topic: sudoku
+    level: realistic
+    spec: docs/m3/specs/realistic/sudoku.md
+    port: 5092
+  - id: realistic-budget
+    stack: python-flask
+    topic: budget
+    level: realistic
+    spec: docs/m3/specs/realistic/budget.md
+    port: 5093
+  - id: realistic-flashcards
+    stack: python-flask
+    topic: flashcards
+    level: realistic
+    spec: docs/m3/specs/realistic/flashcards.md
+    port: 5094
+  - id: realistic-mealplanner
+    stack: python-flask
+    topic: mealplanner
+    level: realistic
+    spec: docs/m3/specs/realistic/mealplanner.md
+    port: 5095
+  - id: realistic-poker
+    stack: python-flask
+    topic: poker
+    level: realistic
+    spec: docs/m3/specs/realistic/poker.md
+    port: 5096

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t("app.title") }}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 12px; background: #f3f1e7; color: #222; font-family: sans-serif; }
+    main { max-width: 430px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; text-align: center; margin: 8px 0 12px; }
+    .message { min-height: 1.5em; margin: 0 0 8px; padding: 8px; border-radius: 6px; background: #fff8d9; text-align: center; font-weight: bold; }
+    .info { margin: 4px 0; text-align: center; }
+    .board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; width: 100%; padding: 4px; background: #2f5d3a; border-radius: 6px; }
+    .cell-form { margin: 0; }
+    .cell { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid #2f5d3a; background: #8fc79a; color: #222; font-size: clamp(0.75rem, 3vw, 1.05rem); font-weight: bold; cursor: pointer; }
+    .cell-1 { background: #222; color: #fff; }
+    .cell-2 { background: #fff; color: #222; }
+    .cell[data-hint] { outline: 3px solid #f0a020; outline-offset: -3px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+    .controls form { display: flex; gap: 6px; margin: 0; align-items: center; }
+    .controls button, .controls select { min-height: 42px; padding: 8px 12px; font-size: 1rem; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; }
+    .controls button { background: #2f5d3a; color: #fff; border-color: #2f5d3a; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>{{ t("app.title") }}</h1>
+  <p class="message" data-testid="message" role="status">{{ message }}</p>
+  <p class="info">{{ score_text }}</p>
+  <p class="info">{{ t("label.turn") }}: {% if turn == "black" %}{{ t("turn.black") }}{% else %}{{ t("turn.white") }}{% endif %}</p>
+  <p class="info">{{ t("label.status") }}: {% if status == "playing" %}{{ t("status.playing") }}{% elif status == "black_win" %}{{ t("status.black_win") }}{% elif status == "white_win" %}{{ t("status.white_win") }}{% else %}{{ t("status.draw") }}{% endif %}</p>
+  <div class="board" data-testid="board">
+    {% for row in range(8) %}
+    {% for col in range(8) %}
+    <form class="cell-form" method="post" action="/move/{{ row }}/{{ col }}">
+      <button type="submit" class="cell cell-{{ board[row][col] }}" data-testid="cell-{{ row }}-{{ col }}"{% if hint and hint[0] == row and hint[1] == col %} data-hint="1"{% endif %}>{% if board[row][col] == 1 %}<span class="stone">B</span>{% elif board[row][col] == 2 %}<span class="stone">W</span>{% endif %}</button>
+    </form>
+    {% endfor %}
+    {% endfor %}
+  </div>
+  <div class="controls">
+    <form method="post" action="/new">
+      <label for="difficulty">{{ t("label.difficulty") }}</label>
+      <select id="difficulty" name="difficulty" data-testid="difficulty">
+        <option value="easy"{% if difficulty == "easy" %} selected{% endif %}>{{ t("difficulty.easy") }}</option>
+        <option value="normal"{% if difficulty == "normal" %} selected{% endif %}>{{ t("difficulty.normal") }}</option>
+        <option value="hard"{% if difficulty == "hard" %} selected{% endif %}>{{ t("difficulty.hard") }}</option>
+      </select>
+      <button type="submit" data-testid="button-new">{{ t("button.new") }}</button>
+    </form>
+    <form method="post" action="/undo">
+      <button type="submit" data-testid="button-undo">{{ t("button.undo") }}</button>
+    </form>
+    <form method="post" action="/hint">
+      <button type="submit" data-testid="button-hint">{{ t("button.hint") }}</button>
+    </form>
+  </div>
+</main>
+</body>
+</html>

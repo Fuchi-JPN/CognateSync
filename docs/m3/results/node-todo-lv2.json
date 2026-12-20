@@ -1,0 +1,44 @@
+{
+  "case_id": "node-todo-lv2",
+  "stack": "node-express",
+  "topic": "todo",
+  "level": "lv2",
+  "spec": "docs/m3/specs/todo-lv2.md",
+  "l1_dev": "pass",
+  "l1_valid": true,
+  "l1_audit": {
+    "violations": 0,
+    "unsupported": 0
+  },
+  "l3_reported": true,
+  "checks": {
+    "V0": true,
+    "V1": true,
+    "V2": true,
+    "V3": true,
+    "V4": true,
+    "V5": true,
+    "V6": true,
+    "V7": true,
+    "V8": true
+  },
+  "final_completion": true,
+  "pipeline_success": true,
+  "false_pass": false,
+  "manual_intervention": false,
+  "manual_intervention_note": "",
+  "core_modifications": 0,
+  "audit_rounds": null,
+  "failure_code": null,
+  "time_seconds": null,
+  "manifest_id": "man_01MA7SRKJX48MHQS1MEXNRXSVT",
+  "notes": "",
+  "revision_scenario": null,
+  "cognatesync_commit": "",
+  "engine": {
+    "model": "plamo-3-translate-31b-MLX-4bit",
+    "endpoint": "http://192.0.2.20:1234/v1"
+  },
+  "started_at": null,
+  "finished_at": "2026-12-19T18:41:56.457797+00:00"
+}

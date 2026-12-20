@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  <p>{{ count_text }}</p>
+  <form method="get" action="/">
+    <label>{{ t("label.tag") }} <input name="tag" value="{{ tag }}"></label>
+    <button type="submit">{{ t("button.filter") }}</button>
+  </form>
+  <p><a href="/memos/new">{{ t("button.new") }}</a></p>
+  <ul>
+    {% for memo in memos %}
+    <li>
+      <a href="/memos/{{ memo.id }}">{{ memo.title }}</a>
+      ({{ memo.tags | join(",") }})
+      <a href="/memos/{{ memo.id }}/edit">{{ t("button.edit") }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</body>
+</html>

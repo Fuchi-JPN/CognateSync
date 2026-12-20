@@ -1,0 +1,13 @@
+messages:
+  app.title: Sudoku
+  label.difficulty: Difficulty
+  label.easy: Easy
+  label.normal: Normal
+  label.hard: Hard
+  label.cell: Cell value
+  label.submit: Submit value
+  button.new: New game
+  button.check: Check
+  button.hint: Hint
+  button.candidates: Candidates
+  button.reset: Reset

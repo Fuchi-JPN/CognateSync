@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ action }}">
+    <label>{{ t("label.name") }} <input name="name" value="{% if item %}{{ item.name }}{% endif %}"></label>
+    <label>{{ t("label.stock") }} <input name="stock" value="{% if item %}{{ item.stock }}{% endif %}"></label>
+    <label>{{ t("label.threshold") }} <input name="threshold" value="{% if item %}{{ item.threshold }}{% endif %}"></label>
+    <button type="submit">{{ t("button.save") }}</button>
+  </form>
+</body>
+</html>

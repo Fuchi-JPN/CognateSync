@@ -1,0 +1,7 @@
+messages:
+  app.title: Weather Viewer
+  button.back: Back
+  button.delete: Delete
+  button.history: History
+  button.search: Search
+  label.city: City

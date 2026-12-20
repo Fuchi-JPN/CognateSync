@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/search">
+    <label>{{ t("label.city") }} <input name="city"></label>
+    <button type="submit">{{ t("button.search") }}</button>
+  </form>
+  <p><a href="/history">{{ t("button.history") }}</a></p>
+</body>
+</html>

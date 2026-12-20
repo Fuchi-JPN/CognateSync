@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}CognateSync ジョブ{% endblock %}
+{% block content %}
+<h1>ジョブ</h1>
+{% if error %}<div class="card" style="color:#b71c1c">エラー: {{ error }}</div>{% endif %}
+<div class="card">
+  <form method="post" action="/web/jobs" class="row">
+    <label>種別
+      <select name="type">
+        {% for job_type in types %}<option value="{{ job_type }}">{{ job_type }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>言語 <input name="language" placeholder="ja" size="4"></label>
+    <button type="submit">投入</button>
+  </form>
+</div>
+<table>
+  <tr><th>ID</th><th>種別</th><th>状態</th><th>言語</th><th>作成</th><th>開始</th><th>終了</th><th>エラー</th></tr>
+  {% for job in jobs %}
+  <tr>
+    <td><a href="/web/jobs/{{ job.id }}">{{ job.id }}</a></td>
+    <td>{{ job.type }}</td>
+    <td><span class="badge {% if job.status == 'succeeded' %}ok{% elif job.status in ('failed', 'unsupported') %}fail{% endif %}">{{ job.status }}</span></td>
+    <td>{{ job.language or "-" }}</td>
+    <td>{{ job.created_at }}</td>
+    <td>{{ job.started_at or "-" }}</td>
+    <td>{{ job.finished_at or "-" }}</td>
+    <td>{{ job.error or "" }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="muted">ジョブはありません</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

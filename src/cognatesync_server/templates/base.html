@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}CognateSync{% endblock %}</title>
+  <style>
+    body { font-family: system-ui, "Yu Gothic UI", Meiryo, sans-serif; margin: 0; color: #222; background: #fafbfc; }
+    header { background: #1b3a5c; color: #fff; padding: 10px 20px; display: flex; gap: 16px; align-items: center; }
+    header a { color: #fff; text-decoration: none; font-size: 14px; }
+    header .brand { font-weight: bold; font-size: 16px; margin-right: 16px; }
+    main { padding: 20px; max-width: 1100px; margin: 0 auto; }
+    h1 { font-size: 20px; }
+    h2 { font-size: 16px; margin-top: 24px; }
+    table { border-collapse: collapse; width: 100%; background: #fff; font-size: 13px; }
+    th, td { border: 1px solid #d0d7de; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f0f3f6; }
+    .muted { color: #777; }
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #e8eef5; }
+    .badge.ok { background: #e3f2e5; color: #1b5e20; }
+    .badge.fail { background: #fdecea; color: #b71c1c; }
+    pre { background: #f4f6f8; padding: 10px; overflow-x: auto; font-size: 12px; }
+    code { font-size: 12px; }
+    form.inline { display: inline; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .card { background: #fff; border: 1px solid #d0d7de; border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">CognateSync</span>
+    <a href="/">概要</a>
+    <a href="/web/jobs">ジョブ</a>
+    <a href="/web/units">翻訳ユニット</a>
+    <a href="/web/assets">対訳資産</a>
+    <a href="/web/reports">レポート</a>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

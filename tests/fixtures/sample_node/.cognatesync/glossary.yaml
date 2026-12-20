@@ -1,0 +1,19 @@
+schema_version: 1
+project_id: proj_01JQ9A2B3C4D5E6F7G8H9J0K1M
+terms:
+- id: term_01JQ9A2B3C4D5E6F7G8H9J0K1N
+  source:
+    en: stock
+  target:
+    ja: 在庫
+  identifier: stock
+  status: approved
+  note: Use stock, not inventory.
+- id: term_01JQ9A2B3C4D5E6F7G8H9J0K1P
+  source:
+    en: equipment
+  target:
+    ja: 備品
+  identifier: equipment
+  status: approved
+  note: null

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t("rules.title") }}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 10px; background: #eef1e6; color: #1e1e1e; font-family: system-ui, sans-serif; }
+    main { max-width: 460px; margin: 0 auto; }
+    h1 { font-size: 1.3rem; margin: 8px 0; }
+    h2 { font-size: 1rem; margin: 14px 0 6px; }
+    p { line-height: 1.5; }
+    .hands { margin: 0; padding: 8px 8px 8px 30px; border-radius: 8px; background: #fff; }
+    .hands li { margin: 6px 0; }
+    .hands strong { display: block; }
+    .desc { display: block; font-size: 0.9rem; color: #444; }
+    .betting { margin: 0; padding: 8px 8px 8px 24px; border-radius: 8px; background: #fff; }
+    .betting li { margin: 6px 0; line-height: 1.45; }
+    .back-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; padding: 8px 14px; border-radius: 6px; background: #2f5d3a; color: #fff; text-decoration: none; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>{{ t("rules.title") }}</h1>
+  <p>{{ t("rules.intro") }}</p>
+  <h2>{{ t("rules.hands_title") }}</h2>
+  <ol class="hands">
+    {% for hand in hands %}
+    <li><strong>{{ hand.name }}</strong><span class="desc">{{ hand.desc }}</span></li>
+    {% endfor %}
+  </ol>
+  <h2>{{ t("rules.betting_title") }}</h2>
+  <ul class="betting">
+    {% for line in betting %}
+    <li>{{ line }}</li>
+    {% endfor %}
+  </ul>
+  <p><a class="back-link" href="/" data-testid="button-back">{{ t("button.back") }}</a></p>
+</main>
+</body>
+</html>

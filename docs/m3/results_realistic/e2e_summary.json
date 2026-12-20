@@ -1,0 +1,24 @@
+{
+  "cases": [
+    {
+      "case_id": "realistic-othello",
+      "passed": true
+    },
+    {
+      "case_id": "realistic-sudoku",
+      "passed": true
+    },
+    {
+      "case_id": "realistic-budget",
+      "passed": true
+    },
+    {
+      "case_id": "realistic-flashcards",
+      "passed": true
+    },
+    {
+      "case_id": "realistic-mealplanner",
+      "passed": true
+    }
+  ]
+}

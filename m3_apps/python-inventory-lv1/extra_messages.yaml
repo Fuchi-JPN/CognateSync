@@ -1,0 +1,6 @@
+messages:
+  app.title: Inventory Manager
+  button.add: Add
+  button.delete: Delete
+  label.name: Name
+  label.stock: Stock

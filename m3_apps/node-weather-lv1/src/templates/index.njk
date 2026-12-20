@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/weather">
+    <label>{{ t("label.city") }} <input name="city"></label>
+    <button type="submit">{{ t("button.show") }}</button>
+  </form>
+  {% if weather %}
+  <p>{{ weather.city }}: {{ weather.condition }} {{ weather.temperature }}</p>
+  {% endif %}
+</body>
+</html>

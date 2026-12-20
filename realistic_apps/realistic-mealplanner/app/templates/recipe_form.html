@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ heading }}</h2>
+<form method="post" action="{{ action }}">
+  <label for="name">{{ t("label.name") }}</label>
+  <input id="name" type="text" name="name" value="{{ form.name }}" data-testid="recipe-name">
+  <label for="servings">{{ t("label.servings") }}</label>
+  <input id="servings" type="number" name="servings" min="1" value="{{ form.servings }}">
+  <label for="tags">{{ t("label.tags") }}</label>
+  <input id="tags" type="text" name="tags" value="{{ form.tags }}">
+  <label for="instructions">{{ t("label.instructions") }}</label>
+  <textarea id="instructions" name="instructions">{{ form.instructions }}</textarea>
+  <label for="ingredients">{{ t("label.ingredients") }}</label>
+  <textarea id="ingredients" name="ingredients" data-testid="recipe-ingredients">{{ form.ingredients_text }}</textarea>
+  <p>{{ t("hint.ingredients") }}</p>
+  <button type="submit">{{ t("button.save") }}</button>
+</form>
+<p><a href="/">{{ t("nav.recipes") }}</a></p>
+{% endblock %}

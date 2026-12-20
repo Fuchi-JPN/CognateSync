@@ -1,0 +1,172 @@
+schema_version: 1
+registered_at: "2026-12-20"
+description: "CognateSync M3 pre-registered test matrix (30 cases = 5 topics x 3 levels x 2 stacks)"
+stacks:
+- python-flask
+- node-express
+topics:
+- todo
+- bbs
+- inventory
+- weather
+- memo
+levels:
+- lv1
+- lv2
+- lv3
+environment:
+  python: "3.12"
+  node: "26.13.0"
+  typescript: "7.1.2"
+  translation_model: "plamo-3-translate-31b-MLX-4bit"
+cases:
+- id: python-todo-lv1
+  stack: python-flask
+  topic: todo
+  level: lv1
+  spec: docs/m3/specs/todo-lv1.md
+- id: python-todo-lv2
+  stack: python-flask
+  topic: todo
+  level: lv2
+  spec: docs/m3/specs/todo-lv2.md
+- id: python-todo-lv3
+  stack: python-flask
+  topic: todo
+  level: lv3
+  spec: docs/m3/specs/todo-lv3.md
+- id: python-bbs-lv1
+  stack: python-flask
+  topic: bbs
+  level: lv1
+  spec: docs/m3/specs/bbs-lv1.md
+- id: python-bbs-lv2
+  stack: python-flask
+  topic: bbs
+  level: lv2
+  spec: docs/m3/specs/bbs-lv2.md
+- id: python-bbs-lv3
+  stack: python-flask
+  topic: bbs
+  level: lv3
+  spec: docs/m3/specs/bbs-lv3.md
+- id: python-inventory-lv1
+  stack: python-flask
+  topic: inventory
+  level: lv1
+  spec: docs/m3/specs/inventory-lv1.md
+- id: python-inventory-lv2
+  stack: python-flask
+  topic: inventory
+  level: lv2
+  spec: docs/m3/specs/inventory-lv2.md
+- id: python-inventory-lv3
+  stack: python-flask
+  topic: inventory
+  level: lv3
+  spec: docs/m3/specs/inventory-lv3.md
+- id: python-weather-lv1
+  stack: python-flask
+  topic: weather
+  level: lv1
+  spec: docs/m3/specs/weather-lv1.md
+- id: python-weather-lv2
+  stack: python-flask
+  topic: weather
+  level: lv2
+  spec: docs/m3/specs/weather-lv2.md
+- id: python-weather-lv3
+  stack: python-flask
+  topic: weather
+  level: lv3
+  spec: docs/m3/specs/weather-lv3.md
+- id: python-memo-lv1
+  stack: python-flask
+  topic: memo
+  level: lv1
+  spec: docs/m3/specs/memo-lv1.md
+- id: python-memo-lv2
+  stack: python-flask
+  topic: memo
+  level: lv2
+  spec: docs/m3/specs/memo-lv2.md
+- id: python-memo-lv3
+  stack: python-flask
+  topic: memo
+  level: lv3
+  spec: docs/m3/specs/memo-lv3.md
+- id: node-todo-lv1
+  stack: node-express
+  topic: todo
+  level: lv1
+  spec: docs/m3/specs/todo-lv1.md
+- id: node-todo-lv2
+  stack: node-express
+  topic: todo
+  level: lv2
+  spec: docs/m3/specs/todo-lv2.md
+- id: node-todo-lv3
+  stack: node-express
+  topic: todo
+  level: lv3
+  spec: docs/m3/specs/todo-lv3.md
+- id: node-bbs-lv1
+  stack: node-express
+  topic: bbs
+  level: lv1
+  spec: docs/m3/specs/bbs-lv1.md
+- id: node-bbs-lv2
+  stack: node-express
+  topic: bbs
+  level: lv2
+  spec: docs/m3/specs/bbs-lv2.md
+- id: node-bbs-lv3
+  stack: node-express
+  topic: bbs
+  level: lv3
+  spec: docs/m3/specs/bbs-lv3.md
+- id: node-inventory-lv1
+  stack: node-express
+  topic: inventory
+  level: lv1
+  spec: docs/m3/specs/inventory-lv1.md
+- id: node-inventory-lv2
+  stack: node-express
+  topic: inventory
+  level: lv2
+  spec: docs/m3/specs/inventory-lv2.md
+- id: node-inventory-lv3
+  stack: node-express
+  topic: inventory
+  level: lv3
+  spec: docs/m3/specs/inventory-lv3.md
+- id: node-weather-lv1
+  stack: node-express
+  topic: weather
+  level: lv1
+  spec: docs/m3/specs/weather-lv1.md
+- id: node-weather-lv2
+  stack: node-express
+  topic: weather
+  level: lv2
+  spec: docs/m3/specs/weather-lv2.md
+- id: node-weather-lv3
+  stack: node-express
+  topic: weather
+  level: lv3
+  spec: docs/m3/specs/weather-lv3.md
+- id: node-memo-lv1
+  stack: node-express
+  topic: memo
+  level: lv1
+  spec: docs/m3/specs/memo-lv1.md
+- id: node-memo-lv2
+  stack: node-express
+  topic: memo
+  level: lv2
+  spec: docs/m3/specs/memo-lv2.md
+- id: node-memo-lv3
+  stack: node-express
+  topic: memo
+  level: lv3
+  spec: docs/m3/specs/memo-lv3.md

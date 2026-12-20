@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ t("heading.dashboard") }}</h2>
+<form method="get" action="/">
+  <label>{{ t("label.month") }} <input type="month" name="month" value="{{ month }}"></label>
+  <button type="submit">{{ t("button.show") }}</button>
+</form>
+<p>
+  <a href="/?month={{ previous_month }}">{{ t("nav.previous_month") }}</a>
+  <a href="/?month={{ next_month }}">{{ t("nav.next_month") }}</a>
+</p>
+<dl>
+  <dt>{{ t("summary.income") }}</dt>
+  <dd data-testid="summary-income">{{ income }}</dd>
+  <dt>{{ t("summary.expense") }}</dt>
+  <dd data-testid="summary-expense">{{ expense }}</dd>
+  <dt>{{ t("summary.balance") }}</dt>
+  <dd data-testid="summary-balance">{{ balance }}</dd>
+</dl>
+{% if warnings %}
+<section>
+  <h3>{{ t("section.over_budget") }}</h3>
+  <ul>
+    {% for warning in warnings %}
+    <li data-testid="budget-warning">{{ category_labels[warning.category] }}: {{ t("spec.message.m008") }} {{ warning.spent }} / {{ warning.budget }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section>
+  <h3>{{ t("section.category_totals") }}</h3>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>{{ t("label.category") }}</th><th>{{ t("label.spent") }}</th></tr></thead>
+      <tbody>
+        {% for item in category_totals %}
+        <tr><td>{{ category_labels[item.category] }}</td><td data-testid="category-total-{{ item.category }}">{{ item.total }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section>
+  <h3>{{ t("section.recent") }}</h3>
+  {% if recent %}
+  <div class="wrap">
+    <table>
+      <thead><tr><th>{{ t("label.date") }}</th><th>{{ t("label.category") }}</th><th>{{ t("label.amount") }}</th><th>{{ t("label.kind") }}</th><th>{{ t("label.note") }}</th></tr></thead>
+      <tbody>
+        {% for tx in recent %}
+        <tr data-testid="recent-row">
+          <td>{{ tx["date"] }}</td>
+          <td>{{ category_labels[tx["category"]] }}</td>
+          <td>{{ tx["amount"] }}</td>
+          <td>{{ kind_labels[tx["kind"]] }}</td>
+          <td>{{ tx["note"] }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>{{ t("spec.message.m009") }}</p>
+  {% endif %}
+</section>
+<section>
+  <h3>{{ t("section.import") }}</h3>
+  <p>{{ t("import.hint") }}</p>
+  <form method="post" action="/import" enctype="multipart/form-data">
+    <label>{{ t("label.file") }} <input type="file" name="file" data-testid="import-file" accept=".csv"></label>
+    <button type="submit">{{ t("button.import") }}</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {
+      "case_id": "realistic-poker",
+      "language": "en",
+      "passed": true
+    },
+    {
+      "case_id": "realistic-poker",
+      "language": "ja",
+      "passed": true
+    }
+  ]
+}

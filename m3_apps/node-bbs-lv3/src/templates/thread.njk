@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ thread.title }}</h1>
+  <p>{{ thread.status }} / {{ count_text }}</p>
+  {% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <ul>
+    {% for reply in replies %}
+    <li>{{ reply.name }}: {{ reply.message }} ({{ reply.created_at }})</li>
+    {% endfor %}
+  </ul>
+  {% if thread.status == "open" %}
+  <form method="post" action="/threads/{{ thread.id }}/replies">
+    <label>{{ t("label.name") }} <input name="name"></label>
+    <label>{{ t("label.message") }} <textarea name="message"></textarea></label>
+    <button type="submit">{{ t("button.reply") }}</button>
+  </form>
+  <form method="post" action="/threads/{{ thread.id }}/close">
+    <button type="submit">{{ t("button.close") }}</button>
+  </form>
+  {% else %}
+  <form method="post" action="/threads/{{ thread.id }}/reopen">
+    <button type="submit">{{ t("button.reopen") }}</button>
+  </form>
+  {% endif %}
+  <p><a href="/">{{ t("button.back") }}</a></p>
+</body>
+</html>

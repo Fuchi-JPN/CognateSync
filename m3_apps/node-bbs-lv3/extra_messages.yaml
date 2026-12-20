@@ -1,0 +1,12 @@
+messages:
+  app.title: Bulletin Board
+  button.back: Back
+  button.close: Close
+  button.create: Create
+  button.new: New thread
+  button.reopen: Reopen
+  button.reply: Reply
+  label.message: Message
+  label.name: Name
+  label.title: Title
+  message.title_required: Enter a thread title.

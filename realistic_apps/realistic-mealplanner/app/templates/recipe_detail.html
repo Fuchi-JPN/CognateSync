@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<article data-testid="recipe-detail">
+  <h2>{{ recipe.name }}</h2>
+  <p>{{ t("label.servings") }}: {{ recipe.servings }}</p>
+  <p>{{ t("label.tags") }}: {{ recipe.tags }}</p>
+  <p>{{ t("label.instructions") }}: {{ recipe.instructions }}</p>
+  <h3>{{ t("label.ingredients") }}</h3>
+  <ul>
+    {% for item in ingredients %}
+    <li>{{ item.name }}: {{ item.quantity_text }} {{ item.unit }}</li>
+    {% endfor %}
+  </ul>
+  <p><a href="/recipes/{{ recipe.id }}/edit">{{ t("button.edit") }}</a></p>
+  <form method="post" action="/recipes/{{ recipe.id }}/delete">
+    <button type="submit" data-testid="delete-recipe">{{ t("button.delete") }}</button>
+  </form>
+  <p><a href="/">{{ t("nav.recipes") }}</a></p>
+</article>
+{% endblock %}

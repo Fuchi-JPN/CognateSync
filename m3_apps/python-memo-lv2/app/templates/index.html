@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if updated %}<p role="status">{{ t("spec.message.m005") }}</p>{% endif %}
+  <form method="get" action="/">
+    <label>{{ t("label.search") }} <input name="q" value="{{ query }}"></label>
+    <button type="submit">{{ t("button.search") }}</button>
+  </form>
+  <p><a href="/memos/new">{{ t("button.new") }}</a></p>
+  <ul>
+    {% for memo in memos %}
+    <li>
+      <a href="/memos/{{ memo.id }}">{{ memo.title }}</a> ({{ memo.updated_at }})
+      <a href="/memos/{{ memo.id }}/edit">{{ t("button.edit") }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</body>
+</html>

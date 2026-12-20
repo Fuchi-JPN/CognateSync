@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ t("nav.plan") }}</h2>
+<form method="get" action="/plan">
+  <label for="start">{{ t("label.start_date") }}</label>
+  <input id="start" type="date" name="start" value="{{ start }}" data-testid="plan-start">
+  <button type="submit" data-testid="plan-show">{{ t("button.show") }}</button>
+</form>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ t("label.date") }}</th>
+        {% for meal in meals %}
+        <th>{{ meal.label }}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for day in days %}
+      <tr>
+        <th>{{ day.date }}</th>
+        {% for meal in meals %}
+        <td>
+          <form method="post" action="/plan">
+            <input type="hidden" name="date" value="{{ day.date }}">
+            <input type="hidden" name="meal_type" value="{{ meal.key }}">
+            <select name="recipe_id" data-testid="plan-{{ day.date }}-{{ meal.key }}" aria-label="{{ t('label.recipe') }}">
+              <option value="">{{ t("option.none") }}</option>
+              {% for recipe in recipes %}
+              <option value="{{ recipe.id }}"{% if day.plan[meal.key] == recipe.id %} selected{% endif %}>{{ recipe.name }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" data-testid="plan-save-{{ day.date }}-{{ meal.key }}">{{ t("button.save") }}</button>
+          </form>
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p><a href="/shopping?start={{ start }}">{{ t("nav.shopping") }}</a></p>
+{% endblock %}

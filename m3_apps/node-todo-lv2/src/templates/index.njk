@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if saved %}<p role="status">{{ t("spec.message.m004") }}</p>{% endif %}
+  <p><a href="/tasks/new">{{ t("button.new") }}</a></p>
+  <ul>
+    {% for task in tasks %}
+    <li>
+      {{ task.title }} ({{ task.priority }}, {{ task.due_date }})
+      <a href="/tasks/{{ task.id }}/edit">{{ t("button.edit") }}</a>
+      <form method="post" action="/tasks/{{ task.id }}/delete" style="display:inline">
+        <button type="submit">{{ t("button.delete") }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</body>
+</html>

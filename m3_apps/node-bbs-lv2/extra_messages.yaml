@@ -1,0 +1,10 @@
+messages:
+  app.title: Bulletin Board
+  button.back: Back
+  button.create: Create
+  button.new: New thread
+  button.reply: Reply
+  label.message: Message
+  label.name: Name
+  label.title: Title
+  message.not_found: The requested page was not found.

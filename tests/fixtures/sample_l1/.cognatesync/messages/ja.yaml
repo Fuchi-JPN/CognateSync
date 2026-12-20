@@ -1,0 +1,21 @@
+schema_version: 1
+project_id: proj_01JQ8Z6K7M9N2P3Q4R5S6T7V8W
+language: ja
+messages:
+- key: inventory.title
+  text: 備品在庫管理
+  placeholders: []
+  status: approved
+- key: inventory.search_placeholder
+  text: 在庫を検索
+  placeholders: []
+  status: approved
+- key: inventory.empty_message
+  text: 表示する備品がありません。
+  placeholders: []
+  status: approved
+- key: inventory.delete_confirm
+  text: 選択した{count}件の備品を削除します。よろしいですか？
+  placeholders:
+  - count
+  status: approved

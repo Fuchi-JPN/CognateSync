@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t("app.title") }}</title>
+  <style>
+    body { font-family: sans-serif; margin: 0 auto; padding: 12px; max-width: 420px; }
+    h1 { font-size: 1.3rem; margin: 0 0 8px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
+    #message { min-height: 1.4em; margin: 0 0 8px; }
+    .board { display: grid; grid-template-columns: repeat(9, 1fr); width: 100%; border: 2px solid #222; }
+    .cell { position: relative; aspect-ratio: 1 / 1; border-right: 1px solid #bbb; border-bottom: 1px solid #bbb; }
+    .cell.block-right { border-right: 2px solid #222; }
+    .cell.block-bottom { border-bottom: 2px solid #222; }
+    .cell.last-col { border-right: none; }
+    .cell.last-row { border-bottom: none; }
+    .cell-form { width: 100%; height: 100%; margin: 0; }
+    .cell-input { width: 100%; height: 100%; border: 0; padding: 0; text-align: center; font-size: 1rem; background: #fff; }
+    .given { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 1rem; background: #eee; }
+    .candidates { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; font-size: 0.4rem; line-height: 1.1; color: #666; pointer-events: none; }
+    .cell-submit { position: absolute; left: -9999px; width: 1px; height: 1px; padding: 0; border: 0; }
+  </style>
+</head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  <form method="post" action="/new" class="controls">
+    <label for="difficulty">{{ t("label.difficulty") }}</label>
+    <select id="difficulty" name="difficulty" data-testid="difficulty">
+      <option value="easy"{% if difficulty == "easy" %} selected{% endif %}>{{ t("label.easy") }}</option>
+      <option value="normal"{% if difficulty == "normal" %} selected{% endif %}>{{ t("label.normal") }}</option>
+      <option value="hard"{% if difficulty == "hard" %} selected{% endif %}>{{ t("label.hard") }}</option>
+    </select>
+    <button type="submit" data-testid="button-new">{{ t("button.new") }}</button>
+  </form>
+  <div class="controls">
+    <form method="post" action="/check"><button type="submit" data-testid="button-check">{{ t("button.check") }}</button></form>
+    <form method="post" action="/hint"><button type="submit" data-testid="button-hint">{{ t("button.hint") }}</button></form>
+    <form method="post" action="/candidates"><button type="submit" data-testid="button-candidates">{{ t("button.candidates") }}</button></form>
+    <form method="post" action="/reset"><button type="submit" data-testid="button-reset">{{ t("button.reset") }}</button></form>
+  </div>
+  <p id="message" data-testid="message" role="status">{{ message or "" }}</p>
+  <div class="board">
+    {% for idx in range(81) %}
+    <div class="cell{% if idx % 3 == 2 and idx % 9 != 8 %} block-right{% endif %}{% if idx // 9 % 3 == 2 and idx < 72 %} block-bottom{% endif %}{% if idx % 9 == 8 %} last-col{% endif %}{% if idx >= 72 %} last-row{% endif %}">
+      {% if givens[idx] %}
+      <span class="given" data-testid="given-{{ idx }}">{{ values[idx] }}</span>
+      {% else %}
+      <form method="post" action="/cell/{{ idx }}" class="cell-form">
+        <input class="cell-input" type="text" inputmode="numeric" autocomplete="off" name="value" value="{{ values[idx] if values[idx] else '' }}" data-testid="cell-{{ idx }}" aria-label="{{ t('label.cell') }}">
+        <button type="submit" class="cell-submit" aria-label="{{ t('label.submit') }}"></button>
+      </form>
+      {% if show_candidates and values[idx] == 0 %}
+      <span class="candidates" data-testid="candidates-{{ idx }}">{{ candidates[idx]|join(" ") }}</span>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</body>
+</html>

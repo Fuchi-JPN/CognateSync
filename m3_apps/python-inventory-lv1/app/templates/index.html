@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if saved %}<p role="status">{{ t("spec.message.m004") }}</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/items">
+    <label>{{ t("label.name") }} <input name="name"></label>
+    <label>{{ t("label.stock") }} <input name="stock"></label>
+    <button type="submit">{{ t("button.add") }}</button>
+  </form>
+  {% if items|length > 0 %}
+  <ul>
+    {% for item in items %}
+    <li>
+      {{ item.name }} ({{ item.stock }})
+      <form method="post" action="/items/{{ item.id }}/delete" style="display:inline">
+        <button type="submit">{{ t("button.delete") }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ t("spec.message.m001") }}</p>
+  {% endif %}
+</body>
+</html>

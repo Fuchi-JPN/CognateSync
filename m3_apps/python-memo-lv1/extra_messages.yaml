@@ -1,0 +1,5 @@
+messages:
+  app.title: Memo App
+  button.save: Save
+  label.body: Body
+  label.title: Title

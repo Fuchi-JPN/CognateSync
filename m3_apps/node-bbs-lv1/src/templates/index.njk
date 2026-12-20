@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ t("app.title") }}</h1>
+  {% if posted %}<p role="status">{{ t("spec.message.m002") }}</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/posts">
+    <label>{{ t("label.name") }} <input name="name"></label>
+    <label>{{ t("label.message") }} <textarea name="message"></textarea></label>
+    <button type="submit">{{ t("button.post") }}</button>
+  </form>
+  {% if posts|length > 0 %}
+  <ul>
+    {% for post in posts %}
+    <li>{{ post.name }}: {{ post.message }} ({{ post.created_at }})</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>{{ t("spec.message.m001") }}</p>
+  {% endif %}
+</body>
+</html>

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}CognateSync ジョブ詳細{% endblock %}
+{% block content %}
+<h1>ジョブ {{ job.id }}</h1>
+<div class="card">
+  <div>種別: <code>{{ job.type }}</code> / 状態: <span class="badge">{{ job.status }}</span> / 言語: {{ job.language or "-" }}</div>
+  <div>作成: {{ job.created_at }} / 開始: {{ job.started_at or "-" }} / 終了: {{ job.finished_at or "-" }}</div>
+  {% if job.error %}<div style="color:#b71c1c">エラー: {{ job.error }}</div>{% endif %}
+</div>
+<h2>パラメータ</h2>
+<pre>{{ job.params | tojson(indent=2) }}</pre>
+<h2>結果</h2>
+<pre>{{ job.summary | tojson(indent=2) if job.summary else "(なし)" }}</pre>
+<p><a href="/web/jobs">ジョブ一覧へ戻る</a></p>
+{% endblock %}

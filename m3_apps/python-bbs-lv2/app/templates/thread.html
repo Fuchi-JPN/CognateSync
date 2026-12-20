@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ t("app.title") }}</title></head>
+<body>
+  <h1>{{ thread.title }}</h1>
+  {% if posted %}<p role="status">{{ t("spec.message.m006") }}</p>{% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <ul>
+    {% for reply in replies %}
+    <li>{{ reply.name }}: {{ reply.message }} ({{ reply.created_at }})</li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/threads/{{ thread.id }}/replies">
+    <label>{{ t("label.name") }} <input name="name"></label>
+    <label>{{ t("label.message") }} <textarea name="message"></textarea></label>
+    <button type="submit">{{ t("button.reply") }}</button>
+  </form>
+  <p><a href="/">{{ t("button.back") }}</a></p>
+</body>
+</html>
