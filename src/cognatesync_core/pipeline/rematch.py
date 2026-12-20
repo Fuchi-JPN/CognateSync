@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from cognatesync_core.ids import new_id
 from cognatesync_core.models import Ledger, LedgerUnit
@@ -15,10 +15,56 @@ class RematchOutcome:
     assignments: list[tuple[TranslatableUnit, LedgerUnit]]
 
 
+@dataclass
+class _RematchIndex:
+    """Indexes over unmatched ledger entries for O(1) candidate lookup."""
+
+    by_id: dict[str, LedgerUnit] = field(default_factory=dict)
+    by_message_key: dict[str, set[str]] = field(default_factory=dict)
+    by_path_structure: dict[tuple[str, str | None], set[str]] = field(default_factory=dict)
+    by_source_structure: dict[tuple[str, str | None], set[str]] = field(default_factory=dict)
+    by_source_kind: dict[tuple[str, str], set[str]] = field(default_factory=dict)
+
+    @classmethod
+    def build(cls, entries: list[LedgerUnit]) -> _RematchIndex:
+        index = cls()
+        for entry in entries:
+            index.by_id[entry.id] = entry
+            index.add(entry)
+        return index
+
+    def add(self, entry: LedgerUnit) -> None:
+        if entry.message_key:
+            self.by_message_key.setdefault(entry.message_key, set()).add(entry.id)
+        self.by_path_structure.setdefault((entry.path, entry.structure_path), set()).add(entry.id)
+        self.by_source_structure.setdefault(
+            (entry.source_hash, entry.structure_path), set()
+        ).add(entry.id)
+        self.by_source_kind.setdefault((entry.source_hash, entry.kind), set()).add(entry.id)
+
+    def remove(self, entry: LedgerUnit) -> None:
+        if entry.message_key:
+            self._discard(self.by_message_key, entry.message_key, entry.id)
+        self._discard(
+            self.by_path_structure, (entry.path, entry.structure_path), entry.id
+        )
+        self._discard(
+            self.by_source_structure, (entry.source_hash, entry.structure_path), entry.id
+        )
+        self._discard(self.by_source_kind, (entry.source_hash, entry.kind), entry.id)
+
+    @staticmethod
+    def _discard(mapping: dict, key: object, entry_id: str) -> None:
+        values = mapping.get(key)
+        if values is not None:
+            values.discard(entry_id)
+
+
 def rematch(units: list[TranslatableUnit], existing: Ledger, project_id: str) -> RematchOutcome:
     """Match units to ledger entries in the five-step order defined by the spec."""
     entries: list[LedgerUnit] = [entry.model_copy(deep=True) for entry in existing.units]
-    by_id: dict[str, LedgerUnit] = {entry.id: entry for entry in entries}
+    index = _RematchIndex.build(entries)
+    by_id = index.by_id
     matched: set[str] = set()
     assignments: list[tuple[TranslatableUnit, LedgerUnit]] = []
 
@@ -54,50 +100,32 @@ def rematch(units: list[TranslatableUnit], existing: Ledger, project_id: str) ->
         if not explicit_handled:
             # 2. message key
             if unit.message_key:
-                found = [
-                    e for e in entries if e.id not in matched and e.message_key == unit.message_key
-                ]
-                if len(found) == 1:
-                    entry = found[0]
-                elif len(found) > 1:
+                found = index.by_message_key.get(unit.message_key)
+                if found and len(found) == 1:
+                    entry = by_id[next(iter(found))]
+                elif found and len(found) > 1:
                     ambiguous = True
             # 3. file path + structure path
             if entry is None and not ambiguous:
-                found = [
-                    e
-                    for e in entries
-                    if e.id not in matched
-                    and e.path == unit.file
-                    and e.structure_path == unit.structure_path
-                ]
-                if len(found) == 1:
-                    entry = found[0]
-                elif len(found) > 1:
+                found = index.by_path_structure.get((unit.file, unit.structure_path))
+                if found and len(found) == 1:
+                    entry = by_id[next(iter(found))]
+                elif found and len(found) > 1:
                     ambiguous = True
             # 4. source text + surrounding structure
             if entry is None and not ambiguous:
-                found = [
-                    e
-                    for e in entries
-                    if e.id not in matched
-                    and e.source_hash == unit.source_hash
-                    and e.structure_path == unit.structure_path
-                ]
-                if len(found) == 1:
-                    entry = found[0]
-                elif len(found) > 1:
+                found = index.by_source_structure.get(
+                    (unit.source_hash, unit.structure_path)
+                )
+                if found and len(found) == 1:
+                    entry = by_id[next(iter(found))]
+                elif found and len(found) > 1:
                     ambiguous = True
             if entry is None and not ambiguous:
-                found = [
-                    e
-                    for e in entries
-                    if e.id not in matched
-                    and e.source_hash == unit.source_hash
-                    and e.kind == unit.kind
-                ]
-                if len(found) == 1:
-                    entry = found[0]
-                elif len(found) > 1:
+                found = index.by_source_kind.get((unit.source_hash, unit.kind))
+                if found and len(found) == 1:
+                    entry = by_id[next(iter(found))]
+                elif found and len(found) > 1:
                     ambiguous = True
 
         if entry is None:
@@ -114,6 +142,7 @@ def rematch(units: list[TranslatableUnit], existing: Ledger, project_id: str) ->
             by_id[entry.id] = entry
 
         matched.add(entry.id)
+        index.remove(entry)
 
         if entry.source_hash != unit.source_hash:
             if entry.status != "new":

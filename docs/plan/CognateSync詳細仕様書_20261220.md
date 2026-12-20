@@ -416,6 +416,8 @@ L1 から以下を集める:
 
 最後に、一致しなかった既存エントリは `deleted` にする(既に `deleted` はそのまま)。台帳は ID 順にソート。
 
+実装では、未使用エントリを `id`、`message_key`、`(path, structure_path)`、`(source_hash, structure_path)`、`(source_hash, kind)` の索引で管理し、各ユニットの候補検索を平均 O(1) にする。一致したエントリは各索引から除去する。ユニットと台帳のソートを含めた全体の計算量は O(N log N)。
+
 ---
 
 ## 7. 監査
