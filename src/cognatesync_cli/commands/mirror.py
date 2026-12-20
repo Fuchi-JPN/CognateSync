@@ -25,7 +25,10 @@ from cognatesync_core.translate.engine import TranslationError
 )
 @click.option("--out", "out", type=click.Path(), default=None, help="Mirror output directory.")
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON.")
-def mirror_cmd(language: str | None, out: str | None, as_json: bool) -> None:
+@click.option("--no-cache", "no_cache", is_flag=True, help="Disable the analysis cache.")
+def mirror_cmd(
+    language: str | None, out: str | None, as_json: bool, no_cache: bool
+) -> None:
     """Generate the L2 audit mirror for a target language."""
     workspace = get_workspace()
     try:
@@ -34,7 +37,12 @@ def mirror_cmd(language: str | None, out: str | None, as_json: bool) -> None:
         fail(str(exc), ExitCode.INPUT_ERROR)
     language = language or (config.target_langs[0] if config.target_langs else "ja")
     try:
-        result = run_mirror(workspace, language, out_path=Path(out) if out else None)
+        result = run_mirror(
+            workspace,
+            language,
+            out_path=Path(out) if out else None,
+            use_cache=not no_cache,
+        )
     except AuditBlockedError as exc:
         code = exit_code_for(exc.audit)
         status = "unsupported" if code == ExitCode.UNSUPPORTED else "violation"

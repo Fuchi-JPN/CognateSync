@@ -418,6 +418,17 @@ L1 から以下を集める:
 
 実装では、未使用エントリを `id`、`message_key`、`(path, structure_path)`、`(source_hash, structure_path)`、`(source_hash, kind)` の索引で管理し、各ユニットの候補検索を平均 O(1) にする。一致したエントリは各索引から除去する。ユニットと台帳のソートを含めた全体の計算量は O(N log N)。
 
+### 6.7 解析キャッシュ
+
+解析結果は `.cognatesync/cache/` にキャッシュする。
+
+- **抽出キャッシュ**: `.cognatesync/cache/extract/`。キーは相対パス + アダプターキー。アダプターキーには `reference_stack`、`i18n.function`、ツールバージョン(`CACHE_VERSION`)を含む。読み込み時にファイル内容ハッシュ、アダプターキー、キャッシュバージョンを検証し、不一致なら再抽出する。
+- **構造キャッシュ**: `.cognatesync/cache/structure/`。Python AST、テンプレート構造、コメント除去済み TS/JS の正規化結果を、内容ハッシュ + アダプターキー + 種別で保存する。L1 と L2 で共有する。
+- **台帳キャッシュ**: `.cognatesync/cache/ledger.json`。台帳 YAML の内容ハッシュ、`project_id`、キャッシュバージョンで検証し、YAML の再パースを避ける。
+- `AnalysisContext` は V0〜V4 で、ソースファイル一覧、抽出結果、ユニット、再マッチ結果、用語集、メッセージカタログ、台帳を共有する。V1 の監査、V2/V3 の割り当て、V4 の構造比較は同じコンテキストを使う。
+- `audit` / `verify` / `mirror` / `package` / `gate` は `--no-cache` を受け付け、キャッシュを無効化できる。キャッシュを消す場合は `.cognatesync/cache/` を削除する。
+- キャッシュは `.cognatesync` 配下にあるため、ソースツリーハッシュ、ミラー、デプロイには含まれない。
+
 ---
 
 ## 7. 監査

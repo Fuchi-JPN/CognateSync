@@ -30,12 +30,14 @@ from cognatesync_core.verify.runner import run_verify
 )
 @click.option("--deploy", "deploy", type=click.Path(), default=None, help="L3 deploy directory.")
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON.")
+@click.option("--no-cache", "no_cache", is_flag=True, help="Disable the analysis cache.")
 def verify_cmd(
     language: str | None,
     mirror: str | None,
     suite: str,
     deploy: str | None,
     as_json: bool,
+    no_cache: bool,
 ) -> None:
     """Run verification checks (predeploy: V0-V6, deploy: V7-V8)."""
     workspace = get_workspace()
@@ -52,6 +54,7 @@ def verify_cmd(
                 language,
                 mirror_path=Path(mirror) if mirror else None,
                 suite="predeploy",
+                use_cache=not no_cache,
             )
             save_report(
                 workspace,
@@ -65,6 +68,7 @@ def verify_cmd(
                 language,
                 suite="deploy",
                 deploy_path=Path(deploy) if deploy else None,
+                use_cache=not no_cache,
             )
             save_report(
                 workspace,

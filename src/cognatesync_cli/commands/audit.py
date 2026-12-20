@@ -13,11 +13,12 @@ from cognatesync_core.report.schemas import ExitCode, make_result
 @click.command(name="audit")
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON.")
 @click.option("--fast", "fast", is_flag=True, help="Skip AGENTS.md freshness check.")
-def audit_cmd(as_json: bool, fast: bool) -> None:
+@click.option("--no-cache", "no_cache", is_flag=True, help="Disable the analysis cache.")
+def audit_cmd(as_json: bool, fast: bool, no_cache: bool) -> None:
     """Audit the English source tree for localization rule violations."""
     workspace = get_workspace()
     try:
-        result = run_audit(workspace, fast=fast)
+        result = run_audit(workspace, fast=fast, use_cache=not no_cache)
     except (ValidationError, OSError) as exc:
         fail(str(exc), ExitCode.INPUT_ERROR)
     code = exit_code_for(result)

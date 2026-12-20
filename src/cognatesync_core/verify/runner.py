@@ -15,25 +15,23 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from cognatesync_core.analysis import AnalysisCache, cached_structure
 from cognatesync_core.assets.glossary import glossary_hash, load_glossary
 from cognatesync_core.assets.ledger import ledger_hash, load_ledger_or_empty
-from cognatesync_core.assets.messages import load_messages
 from cognatesync_core.audit.rules import contains_cjk
-from cognatesync_core.audit.runner import discover_source_files, run_audit
+from cognatesync_core.audit.runner import discover_source_files
 from cognatesync_core.config import load_config
 from cognatesync_core.extract.template_select import template_structure_for_stack
 from cognatesync_core.extract.typescript_adapter import strip_comments
 from cognatesync_core.mirror.runner import default_deploy_path, default_mirror_path
-from cognatesync_core.models import CheckResult, LedgerUnit, Manifest, VerifyReport
-from cognatesync_core.pipeline.rematch import rematch
+from cognatesync_core.models import CheckResult, Manifest, VerifyReport
 from cognatesync_core.pipeline.tree import source_tree_hash
 from cognatesync_core.pipeline.units import (
-    TranslatableUnit,
-    collect_units,
     oriented_glossary,
     protected_tokens,
 )
 from cognatesync_core.translate.engine import translation_config_hash
+from cognatesync_core.verify.context import AnalysisContext
 from cognatesync_core.workspace import Workspace
 
 _TRACKING_RE = re.compile(r"cognate\s*:\s*id\s*=")
@@ -73,24 +71,21 @@ def _run_commands(
     return errors
 
 
-def _assignments(
+def check_v0(
     workspace: Workspace,
-) -> tuple[list[tuple[TranslatableUnit, LedgerUnit]], object]:
-    config = load_config(workspace)
-    units = collect_units(workspace)
-    ledger = load_ledger_or_empty(workspace, config.project_id)
-    outcome = rematch(units, ledger, config.project_id)
-    return outcome.assignments, config
-
-
-def check_v0(workspace: Workspace, language: str, mirror: Path) -> CheckResult:
+    language: str,
+    mirror: Path,
+    *,
+    context: AnalysisContext | None = None,
+) -> CheckResult:
     errors: list[str] = []
     try:
-        config = load_config(workspace)
-        glossary = load_glossary(workspace)
-        en = load_messages(workspace, config.source_lang)
-        ja = load_messages(workspace, language)
-        ledger = load_ledger_or_empty(workspace, config.project_id)
+        context = context or AnalysisContext(workspace)
+        config = context.config
+        glossary = context.glossary
+        en = context.messages(config.source_lang)
+        ja = context.messages(language)
+        ledger = context.ledger
     except (ValidationError, OSError, ValueError) as exc:
         return CheckResult(id="V0", name="asset integrity", passed=False, details=[str(exc)])
     if ledger.project_id != config.project_id:
@@ -115,14 +110,21 @@ def check_v0(workspace: Workspace, language: str, mirror: Path) -> CheckResult:
     return CheckResult(id="V0", name="asset integrity", passed=not errors, details=details)
 
 
-def check_v1(workspace: Workspace, language: str) -> CheckResult:
+def check_v1(
+    workspace: Workspace,
+    language: str,
+    *,
+    context: AnalysisContext | None = None,
+) -> CheckResult:
+    context = context or AnalysisContext(workspace)
     errors: list[str] = []
-    audit = run_audit(workspace, fast=True)
+    audit = context.audit_result
     if audit.unsupported:
         errors.append(f"unsupported syntax: {len(audit.unsupported)}")
     if audit.violations:
         errors.append(f"audit violations: {len(audit.violations)}")
-    assignments, config = _assignments(workspace)
+    config = context.config
+    assignments = context.assignments
     for unit, entry in assignments:
         if entry.status == "review-required":
             errors.append(f"review-required unit: {entry.id} ({unit.file}:{unit.line})")
@@ -136,8 +138,8 @@ def check_v1(workspace: Workspace, language: str) -> CheckResult:
         ):
             errors.append(f"untranslated unit: {entry.id} ({unit.file}:{unit.line}, {unit.kind})")
     try:
-        en = load_messages(workspace, config.source_lang)
-        ja = load_messages(workspace, language)
+        en = context.messages(config.source_lang)
+        ja = context.messages(language)
     except (ValidationError, OSError, ValueError) as exc:
         errors.append(f"message catalog error: {exc}")
     else:
@@ -154,9 +156,15 @@ def check_v1(workspace: Workspace, language: str) -> CheckResult:
     return CheckResult(id="V1", name="translation coverage", passed=not errors, details=details)
 
 
-def check_v2(workspace: Workspace, language: str) -> CheckResult:
+def check_v2(
+    workspace: Workspace,
+    language: str,
+    *,
+    context: AnalysisContext | None = None,
+) -> CheckResult:
+    context = context or AnalysisContext(workspace)
     errors: list[str] = []
-    assignments, _ = _assignments(workspace)
+    assignments = context.assignments
     for unit, entry in assignments:
         translation = entry.current_translation
         if translation is None or translation.lang != language:
@@ -172,12 +180,18 @@ def check_v2(workspace: Workspace, language: str) -> CheckResult:
     return CheckResult(id="V2", name="placeholder protection", passed=not errors, details=details)
 
 
-def check_v3(workspace: Workspace, language: str) -> CheckResult:
+def check_v3(
+    workspace: Workspace,
+    language: str,
+    *,
+    context: AnalysisContext | None = None,
+) -> CheckResult:
+    context = context or AnalysisContext(workspace)
     errors: list[str] = []
-    config = load_config(workspace)
-    glossary = load_glossary(workspace)
+    config = context.config
+    glossary = context.glossary
     pairs = oriented_glossary(glossary, config.source_lang, language)
-    assignments, _ = _assignments(workspace)
+    assignments = context.assignments
     for unit, entry in assignments:
         translation = entry.current_translation
         if translation is None or translation.lang != language:
@@ -210,10 +224,21 @@ def _normalized_ast(source: str) -> str:
     return ast.dump(tree, include_attributes=False)
 
 
-def check_v4(workspace: Workspace, mirror: Path) -> CheckResult:
+def check_v4(
+    workspace: Workspace,
+    mirror: Path,
+    *,
+    context: AnalysisContext | None = None,
+) -> CheckResult:
+    context = context or AnalysisContext(workspace)
     errors: list[str] = []
-    config = load_config(workspace)
-    python_files, template_files, script_files = discover_source_files(workspace, config.scan)
+    config = context.config
+    source_files = context.source_files
+    python_files, template_files, script_files = (
+        source_files.python,
+        source_files.template,
+        source_files.script,
+    )
     if config.reference_stack != "node-express":
         script_files = []
     for path in python_files:
@@ -223,8 +248,24 @@ def check_v4(workspace: Workspace, mirror: Path) -> CheckResult:
             errors.append(f"{rel}: missing in mirror (parser=python, difference=missing-file)")
             continue
         try:
-            left = _normalized_ast(path.read_text(encoding="utf-8"))
-            right = _normalized_ast(target.read_text(encoding="utf-8"))
+            left_source = path.read_text(encoding="utf-8")
+            right_source = target.read_text(encoding="utf-8")
+            left = cached_structure(
+                context.cache,
+                left_source,
+                path,
+                config,
+                "python-ast",
+                lambda source=left_source: _normalized_ast(source),
+            )
+            right = cached_structure(
+                context.cache,
+                right_source,
+                target,
+                config,
+                "python-ast",
+                lambda source=right_source: _normalized_ast(source),
+            )
         except SyntaxError as exc:
             errors.append(f"{rel}: parse error (parser=python): {exc}")
             continue
@@ -237,11 +278,27 @@ def check_v4(workspace: Workspace, mirror: Path) -> CheckResult:
             errors.append(f"{rel}: missing in mirror (parser=jinja2, difference=missing-file)")
             continue
         try:
-            left = template_structure_for_stack(
-                path.read_text(encoding="utf-8"), config.reference_stack
+            left_source = path.read_text(encoding="utf-8")
+            right_source = target.read_text(encoding="utf-8")
+            left = cached_structure(
+                context.cache,
+                left_source,
+                path,
+                config,
+                "template-structure",
+                lambda source=left_source, stack=config.reference_stack: template_structure_for_stack(
+                    source, stack
+                ),
             )
-            right = template_structure_for_stack(
-                target.read_text(encoding="utf-8"), config.reference_stack
+            right = cached_structure(
+                context.cache,
+                right_source,
+                target,
+                config,
+                "template-structure",
+                lambda source=right_source, stack=config.reference_stack: template_structure_for_stack(
+                    source, stack
+                ),
             )
         except Exception as exc:  # noqa: BLE001 - template errors are reported
             errors.append(f"{rel}: template parse error (parser=jinja2): {exc}")
@@ -257,8 +314,24 @@ def check_v4(workspace: Workspace, mirror: Path) -> CheckResult:
             errors.append(f"{rel}: missing in mirror (parser=typescript, difference=missing-file)")
             continue
         try:
-            left = strip_comments(path.read_text(encoding="utf-8"))
-            right = strip_comments(target.read_text(encoding="utf-8"))
+            left_source = path.read_text(encoding="utf-8")
+            right_source = target.read_text(encoding="utf-8")
+            left = cached_structure(
+                context.cache,
+                left_source,
+                path,
+                config,
+                "typescript-stripped",
+                lambda source=left_source: strip_comments(source),
+            )
+            right = cached_structure(
+                context.cache,
+                right_source,
+                target,
+                config,
+                "typescript-stripped",
+                lambda source=right_source: strip_comments(source),
+            )
         except Exception as exc:  # noqa: BLE001 - script errors are reported
             errors.append(f"{rel}: script parse error (parser=typescript): {exc}")
             continue
@@ -484,20 +557,23 @@ def run_verify(
     mirror_path: Path | None = None,
     suite: str = "predeploy",
     deploy_path: Path | None = None,
+    use_cache: bool = True,
+    cache: AnalysisCache | None = None,
 ) -> VerifyReport:
     """Run the predeploy (V0-V6), deploy (V7-V8), or all checks."""
     checks: list[CheckResult] = []
     if suite in ("predeploy", "all"):
+        context = AnalysisContext(workspace, use_cache=use_cache, cache=cache)
         mirror = (
             Path(mirror_path)
             if mirror_path is not None
             else default_mirror_path(workspace, language)
         )
-        checks.append(check_v0(workspace, language, mirror))
-        checks.append(check_v1(workspace, language))
-        checks.append(check_v2(workspace, language))
-        checks.append(check_v3(workspace, language))
-        checks.append(check_v4(workspace, mirror))
+        checks.append(check_v0(workspace, language, mirror, context=context))
+        checks.append(check_v1(workspace, language, context=context))
+        checks.append(check_v2(workspace, language, context=context))
+        checks.append(check_v3(workspace, language, context=context))
+        checks.append(check_v4(workspace, mirror, context=context))
         checks.append(check_v5(workspace, language, mirror))
         checks.append(check_v6(workspace, language, mirror))
     if suite in ("deploy", "all"):

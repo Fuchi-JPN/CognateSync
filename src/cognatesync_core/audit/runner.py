@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from cognatesync_core.analysis import AnalysisCache, extract_source_file
 from cognatesync_core.assets.glossary import load_glossary
 from cognatesync_core.assets.messages import load_messages
 from cognatesync_core.audit.rules import (
@@ -22,14 +23,12 @@ from cognatesync_core.discovery import (
     ALWAYS_EXCLUDED_DIRS,
     DEFAULT_EXCLUDED_DIRS,
     SkippedFile,
+    SourceFiles,
     scan_source_files,
 )
 from cognatesync_core.discovery import SCRIPT_SUFFIXES as SCRIPT_SUFFIXES
 from cognatesync_core.discovery import TEMPLATE_SUFFIXES as TEMPLATE_SUFFIXES
 from cognatesync_core.extract.base import ExtractionResult
-from cognatesync_core.extract.python_adapter import extract_python
-from cognatesync_core.extract.template_select import extract_template_for_stack
-from cognatesync_core.extract.typescript_adapter import extract_typescript
 from cognatesync_core.models import MessageCatalog, ScanConfig, Unsupported, Violation
 from cognatesync_core.report.schemas import ExitCode
 from cognatesync_core.rules.agents_md import is_stale
@@ -148,9 +147,17 @@ def _apply_extraction(
     result.message_key_count += len(extraction.message_keys)
 
 
-def run_audit(workspace: Workspace, fast: bool = False) -> AuditResult:
+def run_audit(
+    workspace: Workspace,
+    fast: bool = False,
+    *,
+    use_cache: bool = True,
+    cache: AnalysisCache | None = None,
+    source_files: SourceFiles | None = None,
+) -> AuditResult:
     """Run the M1-A audit over the workspace."""
     config = load_config(workspace)
+    cache = cache or AnalysisCache(workspace, enabled=use_cache)
     try:
         glossary = load_glossary(workspace)
     except FileNotFoundError:
@@ -161,7 +168,7 @@ def run_audit(workspace: Workspace, fast: bool = False) -> AuditResult:
         catalog = MessageCatalog(project_id=config.project_id, language=config.source_lang)
     keys = {message.key for message in catalog.messages}
 
-    source_files = scan_source_files(workspace, config.scan)
+    source_files = source_files or scan_source_files(workspace, config.scan)
     python_files, template_files, script_files = (
         source_files.python,
         source_files.template,
@@ -183,7 +190,9 @@ def run_audit(workspace: Workspace, fast: bool = False) -> AuditResult:
                 Unsupported(file=rel, line=1, kind="read-error", message=str(exc))
             )
             continue
-        extraction = extract_python(source, file=rel, i18n_function=config.i18n.function)
+        extraction = extract_source_file(
+            workspace, path, config, cache, source=source
+        )
         _apply_extraction(result, extraction, keys, rel)
 
     for path in template_files:
@@ -195,7 +204,9 @@ def run_audit(workspace: Workspace, fast: bool = False) -> AuditResult:
                 Unsupported(file=rel, line=1, kind="read-error", message=str(exc))
             )
             continue
-        extraction = extract_template_for_stack(source, rel, config.reference_stack)
+        extraction = extract_source_file(
+            workspace, path, config, cache, source=source
+        )
         _apply_extraction(result, extraction, keys, rel)
 
     for path in script_files:
@@ -207,7 +218,9 @@ def run_audit(workspace: Workspace, fast: bool = False) -> AuditResult:
                 Unsupported(file=rel, line=1, kind="read-error", message=str(exc))
             )
             continue
-        extraction = extract_typescript(source, file=rel, i18n_function=config.i18n.function)
+        extraction = extract_source_file(
+            workspace, path, config, cache, source=source
+        )
         _apply_extraction(result, extraction, keys, rel)
 
     if not fast and glossary is not None and is_stale(workspace):
