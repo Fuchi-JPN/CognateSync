@@ -443,7 +443,6 @@ The following documents also have English translations. The Japanese originals r
 | [Usage Guide (docs/guides copy)](docs/guides/CognateSync_Usage_Guide_20261220.md) | Copy of the usage guide in docs/guides |
 | [Development Report (docs/reports copy)](docs/reports/CognateSync_Development_Report_20261220.md) | Copy of the development report in docs/reports |
 | [PLaMo 3 Translate Guide](docs/materials/plamo-3-translate-macbook-en-guide.md) | Operating guide for PLaMo 3 Translate 31B MLX-4bit on MacBook |
-| [HP ZBook Specification Report](docs/materials/HP-ZBook-15-G6-2_spec_report_en.md) | Hardware specification report for the build machine |
 
 #### M3 Test Specifications
 
