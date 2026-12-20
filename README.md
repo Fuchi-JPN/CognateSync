@@ -201,7 +201,9 @@ cognatesync serve    # http://127.0.0.1:8000
 | [P1/P2 改善](docs/m3/p1_p2_improvements.md) / [English](docs/m3/p1_p2_improvements_en.md) | 監査・spec の改善と回帰結果 |
 | [日本語企画書 v0.2](docs/plan/CognateSync企画書_20261213.md) / [English Proposal v0.2](docs/plan/CognateSync_Proposal_20261213.md) | 初期の企画書(設計時点の文書) |
 
-> 主要文書の英語版は各項目の English から参照できます。その他の英語版(旧仕様案、M1 実装計画、M3 試験手順・仕様書、資料など)は [English](#english) セクションの Additional English Documentation を参照してください。英語版は日本語原本の翻訳であり、日本語原本を正とします。
+> 主要文書の英語版は各項目の English から参照できます。その他の英語版(旧仕様案、M1 実装計画、M3 試験手順、資料など)は [English](#english) セクションの Additional English Documentation を参照してください。英語版は日本語原本の翻訳であり、日本語原本を正とします。
+
+M3 の試験仕様書(`docs/m3/specs/`)は、CognateSync が英訳する対象となる日本語仕様書であり、英語版は置いていません。
 
 ### リポジトリ構成
 
@@ -444,17 +446,7 @@ The following documents also have English translations. The Japanese originals r
 | [Development Report (docs/reports copy)](docs/reports/CognateSync_Development_Report_20261220.md) | Copy of the development report in docs/reports |
 | [PLaMo 3 Translate Guide](docs/materials/plamo-3-translate-macbook-en-guide.md) | Operating guide for PLaMo 3 Translate 31B MLX-4bit on MacBook |
 
-#### M3 Test Specifications
-
-| Topic | English specifications |
-|---|---|
-| BBS | [Basic](docs/m3/specs/bbs-lv1-en.md) / [Standard](docs/m3/specs/bbs-lv2-en.md) / [Advanced](docs/m3/specs/bbs-lv3-en.md) |
-| Inventory | [Basic](docs/m3/specs/inventory-lv1-en.md) / [Standard](docs/m3/specs/inventory-lv2-en.md) / [Advanced](docs/m3/specs/inventory-lv3-en.md) |
-| Markdown memo | [Basic](docs/m3/specs/memo-lv1-en.md) / [Standard](docs/m3/specs/memo-lv2-en.md) / [Advanced](docs/m3/specs/memo-lv3-en.md) |
-| Task management | [Basic](docs/m3/specs/todo-lv1-en.md) / [Standard](docs/m3/specs/todo-lv2-en.md) / [Advanced](docs/m3/specs/todo-lv3-en.md) |
-| Weather | [Basic](docs/m3/specs/weather-lv1-en.md) / [Standard](docs/m3/specs/weather-lv2-en.md) / [Advanced](docs/m3/specs/weather-lv3-en.md) |
-| Realistic apps | [Budget](docs/m3/specs/realistic/budget-en.md) / [Flashcards](docs/m3/specs/realistic/flashcards-en.md) / [Meal planner](docs/m3/specs/realistic/mealplanner-en.md) / [Othello](docs/m3/specs/realistic/othello-en.md) / [Poker](docs/m3/specs/realistic/poker-en.md) / [Sudoku](docs/m3/specs/realistic/sudoku-en.md) |
-| Poker design documents | [Implementation progress](docs/m3/specs/poker/impl-progress-en.md) / [Design](docs/m3/specs/poker/poker-design-en.md) / [Implementation guide](docs/m3/specs/poker/poker-implementation-guide-en.md) |
+Note: The M3 test specifications under `docs/m3/specs/` are intentionally Japanese-only. They are the Japanese inputs that CognateSync translates; providing English versions would defeat that purpose.
 
 ### Repository Layout
 
