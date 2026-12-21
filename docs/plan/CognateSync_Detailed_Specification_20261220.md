@@ -58,8 +58,9 @@ src/cognatesync_core/
   config.py              # config load/write/hash, canonical JSON
   placeholders.py        # {name} placeholder extraction
   assets/                # glossary / messages / ledger / overrides
-  extract/               # python_adapter / typescript_adapter / template_html /
-                         # jinja2_adapter / nunjucks_adapter / template_select
+  extract/               # registry / python_adapter / typescript_adapter /
+                         # template_html / jinja2_adapter / nunjucks_adapter /
+                         # template_select
   audit/                 # rules / markers / runner
   rules/agents_md.py     # AGENTS.md generation and checking
   pipeline/              # units / rematch / tree
@@ -437,6 +438,19 @@ Analysis results are cached under `.cognatesync/cache/`.
 - `AnalysisContext` shares the source file list, extraction results, units, rematch results, glossary, message catalogs, and ledger across V0–V4. V1 audit, V2/V3 assignments, and V4 structural comparison use the same context.
 - `audit`, `verify`, `mirror`, `package`, and `gate` accept `--no-cache` to disable the cache. To clear the cache, delete `.cognatesync/cache/`.
 - Because the cache is under `.cognatesync`, it is not included in the source tree hash, mirror, or deployment.
+
+### 6.8 Adapter Registry (`AdapterRegistry`)
+
+- `cognatesync_core.extract.registry` provides `AdapterRegistry` and `LanguageAdapter`
+- The default registry (`REGISTRY`) registers the following adapters:
+  - Python (`.py`)
+  - TypeScript (`.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs`)
+  - Jinja2 (`.html` / `.htm` / `.jinja` / `.jinja2` / `.j2`)
+  - Nunjucks (`.html` / `.htm` / `.njk`)
+- Adapter selection is by file extension. When multiple template adapters claim `.html` / `.htm`, an optional content detection hook (`detect`) wins, then the `reference_stack` fallback applies (the default `reference_stack` is unchanged)
+- `register` / `unregister` add and remove adapters; re-registering the same name replaces it
+- The core (`extract_source_file`, i.e. extraction through the analysis cache, and `glossary extract`) selects adapters via the registry, so new adapters can be added without core changes
+- Cache keys (`adapter_key_for`) are unchanged; existing extraction results and caches remain valid
 
 ---
 

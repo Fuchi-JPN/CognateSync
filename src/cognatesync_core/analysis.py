@@ -15,9 +15,7 @@ from cognatesync_core import __version__
 from cognatesync_core.assets.ledger import load_ledger
 from cognatesync_core.discovery import SCRIPT_SUFFIXES, TEMPLATE_SUFFIXES
 from cognatesync_core.extract.base import ExtractionResult
-from cognatesync_core.extract.python_adapter import extract_python
-from cognatesync_core.extract.template_select import extract_template_for_stack
-from cognatesync_core.extract.typescript_adapter import extract_typescript
+from cognatesync_core.extract.registry import REGISTRY
 from cognatesync_core.models import Config, Ledger
 from cognatesync_core.workspace import Workspace
 
@@ -254,21 +252,10 @@ def extract_source_file(
     if cached is not None:
         return cached
 
-    suffix = path.suffix.lower()
-    if path.suffix == ".py":
-        extraction = extract_python(
-            source, file=rel, i18n_function=config.i18n.function
-        )
-    elif suffix in TEMPLATE_SUFFIXES:
-        extraction = extract_template_for_stack(
-            source, rel, config.reference_stack
-        )
-    elif suffix in SCRIPT_SUFFIXES:
-        extraction = extract_typescript(
-            source, file=rel, i18n_function=config.i18n.function
-        )
-    else:
+    adapter = REGISTRY.adapter_for(path, reference_stack=config.reference_stack)
+    if adapter is None:
         raise ValueError(f"unsupported source file: {rel}")
+    extraction = adapter.extract(source, rel, i18n_function=config.i18n.function)
     cache.put_extraction(rel, adapter_key, digest, extraction)
     return extraction
 

@@ -10,9 +10,7 @@ from cognatesync_core.assets.glossary import load_glossary, lookup, write_glossa
 from cognatesync_core.assets.messages import load_messages, write_messages
 from cognatesync_core.audit.runner import discover_source_files
 from cognatesync_core.config import load_config
-from cognatesync_core.extract.python_adapter import extract_python
-from cognatesync_core.extract.template_select import extract_template_for_stack
-from cognatesync_core.extract.typescript_adapter import extract_typescript
+from cognatesync_core.extract.registry import REGISTRY
 from cognatesync_core.ids import new_id
 from cognatesync_core.models import MessageEntry, Term
 from cognatesync_core.placeholders import extract_placeholders
@@ -177,28 +175,13 @@ def extract_cmd(as_json: bool) -> None:
         fail(str(exc), ExitCode.INPUT_ERROR)
     used: set[str] = set()
     dynamic: list[dict] = []
-    for path in python_files:
+    for path in python_files + template_files + script_files:
         rel = path.relative_to(workspace.root).as_posix()
-        extraction = extract_python(
-            path.read_text(encoding="utf-8"), file=rel, i18n_function=config.i18n.function
-        )
-        for usage in extraction.message_keys:
-            if usage.dynamic:
-                dynamic.append({"file": rel, "line": usage.line})
-            elif usage.key:
-                used.add(usage.key)
-    for path in template_files:
-        rel = path.relative_to(workspace.root).as_posix()
-        extraction = extract_template_for_stack(
-            path.read_text(encoding="utf-8"), rel, config.reference_stack
-        )
-        for usage in extraction.message_keys:
-            if usage.key:
-                used.add(usage.key)
-    for path in script_files:
-        rel = path.relative_to(workspace.root).as_posix()
-        extraction = extract_typescript(
-            path.read_text(encoding="utf-8"), file=rel, i18n_function=config.i18n.function
+        adapter = REGISTRY.adapter_for(path, reference_stack=config.reference_stack)
+        if adapter is None:
+            continue
+        extraction = adapter.extract(
+            path.read_text(encoding="utf-8"), rel, i18n_function=config.i18n.function
         )
         for usage in extraction.message_keys:
             if usage.dynamic:

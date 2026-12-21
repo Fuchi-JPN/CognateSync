@@ -56,8 +56,9 @@ src/cognatesync_core/
   config.py              # config の load/write/hash、canonical JSON
   placeholders.py        # {name} プレースホルダ抽出
   assets/                # glossary / messages / ledger / overrides
-  extract/               # python_adapter / typescript_adapter / template_html /
-                         # jinja2_adapter / nunjucks_adapter / template_select
+  extract/               # registry / python_adapter / typescript_adapter /
+                         # template_html / jinja2_adapter / nunjucks_adapter /
+                         # template_select
   audit/                 # rules / markers / runner
   rules/agents_md.py     # AGENTS.md 生成・検査
   pipeline/              # units / rematch / tree
@@ -435,6 +436,19 @@ L1 から以下を集める:
 - `AnalysisContext` は V0〜V4 で、ソースファイル一覧、抽出結果、ユニット、再マッチ結果、用語集、メッセージカタログ、台帳を共有する。V1 の監査、V2/V3 の割り当て、V4 の構造比較は同じコンテキストを使う。
 - `audit` / `verify` / `mirror` / `package` / `gate` は `--no-cache` を受け付け、キャッシュを無効化できる。キャッシュを消す場合は `.cognatesync/cache/` を削除する。
 - キャッシュは `.cognatesync` 配下にあるため、ソースツリーハッシュ、ミラー、デプロイには含まれない。
+
+### 6.8 アダプターレジストリ(AdapterRegistry)
+
+- `cognatesync_core.extract.registry` が `AdapterRegistry` と `LanguageAdapter` を提供する
+- 既定のレジストリ(`REGISTRY`)には次のアダプターが登録されている:
+  - Python(`.py`)
+  - TypeScript(`.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs`)
+  - Jinja2(`.html` / `.htm` / `.jinja` / `.jinja2` / `.j2`)
+  - Nunjucks(`.html` / `.htm` / `.njk`)
+- アダプター選択はファイル拡張子で行う。`.html` / `.htm` を複数のテンプレートアダプターが主張するときは、任意のコンテンツ検出フック(`detect`)が優先し、次に `reference_stack` でフォールバックする(既定の `reference_stack` は従来どおり)
+- `register` / `unregister` でアダプターを追加・削除できる。同名の再登録は置換になる
+- コア(`extract_source_file` = 解析キャッシュ経由の抽出、`glossary extract`)はレジストリ経由でアダプターを選択するため、新しいアダプターをコア変更なしで追加できる
+- キャッシュキー(`adapter_key_for`)は変更なし。既存の抽出結果とキャッシュはそのまま使える
 
 ---
 
