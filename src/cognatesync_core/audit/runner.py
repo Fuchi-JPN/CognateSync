@@ -74,7 +74,14 @@ def _apply_extraction(
     file: str,
 ) -> None:
     for unit in extraction.units:
-        if unit.kind in ("comment", "docstring"):
+        if unit.kind in (
+            "comment",
+            "docstring",
+            "script-comment",
+            "script-docstring",
+            "script-string",
+            "jsx-text",
+        ):
             if contains_cjk(unit.text):
                 result.violations.append(
                     Violation(

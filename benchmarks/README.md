@@ -119,4 +119,16 @@ compares results and median extraction times. The targets are identical
 results, no `unsupported` entries, and TSX extraction within 2x of the
 lexical scanner time.
 
+## PR-09 inline script and JSX/TSX text
+
+```sh
+python benchmarks/bench_poker.py \
+  --json-out benchmarks/results/2026-12-20/pr-09.json
+```
+
+The script builds a single-HTML five-card-draw poker game with inline
+`<script>` and `<style>`, then runs audit, mirror, and V4. The targets are zero
+`inline-script` unsupported entries, audit and mirror success, a passing V4,
+and translated UI strings in the mirror HTML.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

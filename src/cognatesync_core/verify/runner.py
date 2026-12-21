@@ -22,7 +22,10 @@ from cognatesync_core.audit.rules import contains_cjk
 from cognatesync_core.audit.runner import discover_source_files
 from cognatesync_core.config import load_config
 from cognatesync_core.extract.template_select import template_structure_for_stack
-from cognatesync_core.extract.typescript_adapter import strip_comments
+from cognatesync_core.extract.treesitter_typescript import (
+    TSX_SUFFIXES,
+    normalize_script,
+)
 from cognatesync_core.mirror.runner import default_deploy_path, default_mirror_path
 from cognatesync_core.models import CheckResult, Manifest, VerifyReport
 from cognatesync_core.pipeline.tree import source_tree_hash
@@ -314,28 +317,33 @@ def check_v4(
         try:
             left_source = path.read_text(encoding="utf-8")
             right_source = target.read_text(encoding="utf-8")
+            tsx = path.suffix.lower() in TSX_SUFFIXES
             left = cached_structure(
                 context.cache,
                 left_source,
                 path,
                 config,
-                "typescript-stripped",
-                lambda source=left_source: strip_comments(source),
+                "typescript-normalized",
+                lambda source=left_source, tsx=tsx: normalize_script(
+                    source, tsx=tsx
+                ),
             )
             right = cached_structure(
                 context.cache,
                 right_source,
                 target,
                 config,
-                "typescript-stripped",
-                lambda source=right_source: strip_comments(source),
+                "typescript-normalized",
+                lambda source=right_source, tsx=tsx: normalize_script(
+                    source, tsx=tsx
+                ),
             )
         except Exception as exc:  # noqa: BLE001 - script errors are reported
             errors.append(f"{rel}: script parse error (parser=typescript): {exc}")
             continue
         if left != right:
             errors.append(
-                f"{rel}: code differs outside comments "
+                f"{rel}: code differs outside comments, strings, and JSX text "
                 f"(parser=typescript, difference=code-mismatch)"
             )
     details = errors or [f"files={len(python_files) + len(template_files) + len(script_files)}"]

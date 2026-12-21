@@ -360,6 +360,7 @@ Report files (`.cognatesync/reports/`):
 - Technical comment prefixes: `eslint`, `@ts-`, `prettier-ignore`, `ts-ignore`, `istanbul ignore`, `c8 ignore`
 - Marker parsing, skip, and unit_id are the same as in Python
 - Strings: `'...'`, `"..."`, and constant parts of template literals (escape sequences pass through; strings inside `${}` are excluded)
+- JSX text (TSX grammar only, kind=`jsx-text`): visible text becomes a unit; collection filters by natural language
 - `t()` calls: literal → key, otherwise → dynamic. Declarations of `function t(` are excluded. Key strings are not turned into units
 - Syntax errors are not silently ignored; they become `unsupported` (kind=`script-parse-error`)
 - tree-sitter byte offsets are converted to character offsets for line/column computation (ASCII sources take a fast path)
@@ -378,7 +379,9 @@ Report files (`.cognatesync/reports/`):
   - Attribute values are ignored if the visible text is empty after removing markers/placeholders
 - `cognate:skip` (template comment `{# ... #}` / `<!-- ... -->`) suppresses unit creation
 - Structure path: element path + `text[i]` / `attr[name]`, etc.
-- Content of inline `<script>` is unsupported (`unsupported`, kind=`inline-script`)
+- Content of inline `<script>` is extracted as an embedded language: after protection, the content is parsed with tree-sitter (TypeScript grammar) and comments / JSDoc / strings are returned as kind=`script-comment` / `script-docstring` / `script-string` units (lines and columns are mapped back into the template; `t()` key detection also works). Script syntax errors become `unsupported` (kind=`script-parse-error`)
+- Template literals inside inline scripts become units but are not rewritten in the mirror (to preserve `${...}` interpolations)
+- Content of inline `<style>` is not turned into units
 - `t()` calls:
   - Within Jinja/Nunjucks syntax, from `t(...)`: if the first argument is a quoted string, it is a static key (kwargs allowed)
   - Otherwise it is a dynamic key (`dynamic=True`) and subject to CS-A005
@@ -390,8 +393,9 @@ Collect the following from L1:
 
 1. Python comments and docstrings (always)
 2. Template text/attributes for which `is_natural_language(unit.text)` is true
-3. Script comments and docstrings (all stacks)
-4. All messages in the source message catalog (`.cognatesync/messages/en.yaml`)
+3. Script comments and docstrings (all stacks); TSX JSX text (kind=`jsx-text`) when natural language
+4. Comments and JSDoc inside inline `<script>` in templates (kind=`script-comment` / `script-docstring`) and natural-language strings (kind=`script-string`)
+5. All messages in the source message catalog (`.cognatesync/messages/en.yaml`)
 
 Message units:
 - `kind="message"`, `file=".cognatesync/messages/en.yaml"`, `line=0`
@@ -475,14 +479,15 @@ Analysis results are cached under `.cognatesync/cache/`.
 | Code | Name | Condition |
 |---|---|---|
 | `CS-A001` | Hard-coded natural language | kind is `string` / `template-text` / `template-attribute` and the natural-language judgment is true |
-| `CS-A002` | Non-English comment/docstring | kind is `comment` / `docstring` and contains CJK |
+| `CS-A002` | Non-English text | kind is `comment` / `docstring` / `script-comment` / `script-docstring` / `script-string` / `jsx-text` and contains CJK |
 | `CS-A003` | Unresolved message key | static key of `t()` is not in the source catalog |
 | `CS-A004` | Invalid marker | ID of `cognate:id=` is not `cs_<ULID26>` |
 | `CS-A005` | Dynamic message key | key of `t()` is not a literal |
 | `CS-A006` | AGENTS.md is stale | generated block exists and does not match the current config/glossary |
-| `CS-A101` | Unsupported syntax | parse/tokenize/template errors, inline script, etc. |
+| `CS-A101` | Unsupported syntax | parse/tokenize/template errors, etc. |
 
 - Template text/attribute use **strict judgment**; Python/TS `string` uses normal judgment
+- `script-string` (inside inline scripts) and `jsx-text` are translation targets, so natural language does not trigger CS-A001
 - `unsupported` is `ExitCode.UNSUPPORTED` (3); violations are `ExitCode.AUDIT_VIOLATION` (4)
 
 ### 7.3 Natural Language Detection (`is_natural_language`)
@@ -571,8 +576,8 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 8. Write out the target-language catalog (in the key order of the source catalog, only entries that have translations; status is approved if approved, otherwise draft)
 9. Generate the L2 tree:
    - Copy L1 (excluded directories. `node_modules` and `.venv` are not copied)
-   - Apply comments/docstrings/strings with `apply_python_translations` / `apply_typescript_translations`
-   - Apply templates with `apply_template_translations`
+   - Apply comments/docstrings/strings (including JSX text) with `apply_python_translations` / `apply_typescript_translations_treesitter`
+   - Apply templates (including inline `<script>` comments/strings) with `apply_template_translations`
    - Generate `locales/<lang>.json` (`{"messages": [{"key", "text"}]}`)
    - Generate `.cognatesync/mirror/units.json` (snapshot of the ledger)
 10. Result: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved, deduplicated)`
@@ -636,8 +641,8 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 ### V4: Structural equivalence (`structural equivalence`)
 
 - Python: compare the AST from `ast.parse`. Module/class/function leading docstrings are normalized to `<DOCSTRING>`
-- Templates: compare template structure events
-- Scripts: code matches after `strip_comments`
+- Templates: compare template structure events; inline `<script>` content is included as its `normalize_script` form and `<style>` content as-is
+- Scripts: code matches after `normalize_script` (comments and JSX text become spaces, quoted strings keep only their quotes, and template literals keep only their interpolations); falls back to `strip_comments` on syntax errors
 - Fails if a file is missing in the mirror, on parse errors, or on structural mismatch
 
 ### V5: Build and tests (`build and tests`)
@@ -1009,7 +1014,6 @@ Structure of `make_result`:
 
 - **Reference stack**: only `python-flask` and `node-express`. Other frameworks/languages are unsupported (requires adding extraction adapters)
 - **Source language**: English only. Target languages can be configured, but the reference stack's runtime catalog uses the `locales/<lang>.json` format
-- **Inline scripts**: `<script>` inside templates is unsupported (CS-A101)
 - **Template strict audit**: bare text containing two or more Latin letters is CS-A001 (intended specification). Single-character symbols are allowed
 - **Python/TS natural language judgment**: single-word strings are not detected (heuristic). Templates are detected strictly
 - **Translation engine**: OpenAI-compatible API only. Supports `plamo_chat_template` for PLaMo 3 Translate

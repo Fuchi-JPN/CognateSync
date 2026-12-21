@@ -8,6 +8,12 @@ from html.parser import HTMLParser
 
 from cognatesync_core.audit.markers import Markers, parse_markers
 from cognatesync_core.extract.base import ExtractionResult, MessageKeyUsage, Unit
+from cognatesync_core.extract.treesitter_typescript import (
+    collect_tokens,
+    extract_typescript_treesitter,
+    normalize_script,
+)
+from cognatesync_core.extract.typescript_adapter import _line_offsets, _position
 from cognatesync_core.models import MarkerError, Unsupported
 
 TRANSLATABLE_ATTRIBUTES = {"title", "placeholder", "alt", "aria-label"}
@@ -45,6 +51,12 @@ VOID_TAGS = {
     "source",
     "track",
     "wbr",
+}
+
+_SCRIPT_KIND_MAP = {
+    "comment": "script-comment",
+    "docstring": "script-docstring",
+    "string": "script-string",
 }
 
 
@@ -155,10 +167,14 @@ class TemplateParser(HTMLParser):
         self.record_spans = record_spans
         self.paths = PathBuilder()
         self.units: list[Unit] = []
+        self.message_keys: list[MessageKeyUsage] = []
         self.marker_errors: list[MarkerError] = []
+        self.unsupported: list[Unsupported] = []
         self.spans: list[TemplateSpan] = []
         self._raw_stack: list[str] = []
-        self.inline_scripts: list[int] = []
+        self._script_chunks: list[str] = []
+        self._script_base: tuple[int, int, int] | None = None
+        self._script_path: str | None = None
 
     def _line(self) -> int:
         return self.getpos()[0]
@@ -239,6 +255,10 @@ class TemplateParser(HTMLParser):
         element_path = self.paths.push_tag(tag)
         if tag in {"script", "style"}:
             self._raw_stack.append(tag)
+            if tag == "script":
+                self._script_chunks = []
+                self._script_base = None
+                self._script_path = element_path
         self._handle_attributes(attrs, element_path)
         if tag in VOID_TAGS:
             self.paths.pop_tag(tag)
@@ -252,11 +272,20 @@ class TemplateParser(HTMLParser):
         self.paths.pop_tag(tag)
         if self._raw_stack and self._raw_stack[-1] == tag:
             self._raw_stack.pop()
+            if tag == "script":
+                self._finish_script()
 
     def handle_data(self, data: str) -> None:
         if self._raw_stack:
-            if self._raw_stack[-1] == "script" and data.strip():
-                self.inline_scripts.append(self._line())
+            if self._raw_stack[-1] == "script" and data:
+                if self._script_base is None:
+                    line, offset = self.getpos()
+                    self._script_base = (
+                        self._absolute(line, offset),
+                        line,
+                        offset,
+                    )
+                self._script_chunks.append(data)
             return
         line, offset = self.getpos()
         structure_path = self.paths.text_path(self.paths.current())
@@ -277,13 +306,120 @@ class TemplateParser(HTMLParser):
         prefix = self.lines[line - 1][:offset] if line - 1 < len(self.lines) else ""
         self.marker_index.add(line, markers, standalone=not prefix.strip())
 
+    def _finish_script(self) -> None:
+        chunks = self._script_chunks
+        base = self._script_base
+        script_path = self._script_path
+        self._script_chunks = []
+        self._script_base = None
+        self._script_path = None
+        if base is None or not "".join(chunks).strip():
+            return
+        _merge_inline_script(
+            "".join(chunks),
+            self.file,
+            base[0],
+            base[1],
+            base[2],
+            script_path or "root/script[0]",
+            record_spans=self.record_spans,
+            units=self.units,
+            message_keys=self.message_keys,
+            unsupported=self.unsupported,
+            spans=self.spans,
+        )
+
+
+def _merge_inline_script(
+    content: str,
+    file: str,
+    base_offset: int,
+    base_line: int,
+    base_column: int,
+    script_path: str,
+    *,
+    record_spans: bool,
+    units: list[Unit],
+    message_keys: list[MessageKeyUsage],
+    unsupported: list[Unsupported],
+    spans: list[TemplateSpan],
+) -> None:
+    """Extract one inline <script> and merge units back into the template."""
+    extraction = extract_typescript_treesitter(content, file=file)
+    if extraction.unsupported:
+        for entry in extraction.unsupported:
+            unsupported.append(
+                Unsupported(
+                    file=file,
+                    line=base_line + entry.line - 1,
+                    kind=entry.kind,
+                    message=entry.message,
+                )
+            )
+        return
+    tokens = collect_tokens(content) or []
+    offsets = _line_offsets(content)
+    token_at: dict[tuple[str, int, int], tuple[int, int, str]] = {}
+    for kind, start, end, raw in tokens:
+        line, column = _position(offsets, start)
+        token_at[(kind, line, column)] = (start, end, raw)
+    for unit in extraction.units:
+        line = base_line + unit.line - 1
+        column = unit.column + base_column if unit.line == 1 else unit.column
+        end_line = base_line + unit.end_line - 1 if unit.end_line else None
+        kind = _SCRIPT_KIND_MAP[unit.kind]
+        structure_path = f"{script_path}/{unit.structure_path}"
+        units.append(
+            Unit.create(
+                kind=kind,
+                file=file,
+                line=line,
+                column=column,
+                end_line=end_line,
+                text=unit.text,
+                structure_path=structure_path,
+                unit_id=unit.unit_id,
+            )
+        )
+        if record_spans:
+            token = token_at.get((unit.kind, unit.line, unit.column))
+            if token is None:
+                continue
+            start, end, raw = token
+            if kind == "script-string" and raw.startswith("`"):
+                # Template literals can contain interpolations; replacing the
+                # whole literal would drop them, so they are not rewritten.
+                continue
+            spans.append(
+                TemplateSpan(
+                    kind=kind,
+                    structure_path=structure_path,
+                    start=base_offset + start,
+                    end=base_offset + end,
+                    text=raw,
+                )
+            )
+    for usage in extraction.message_keys:
+        message_keys.append(
+            MessageKeyUsage(
+                key=usage.key,
+                line=base_line + usage.line - 1,
+                dynamic=usage.dynamic,
+            )
+        )
+
 
 class StructureParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=False)
         self.events: list[tuple] = []
+        self._raw_stack: list[str] = []
+        self._raw_chunks: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in {"script", "style"} and tag not in VOID_TAGS:
+            self._raw_stack.append(tag)
+            self._raw_chunks.append("")
         kept = tuple(sorted((k, v) for k, v in attrs if k not in TRANSLATABLE_ATTRIBUTES))
         self.events.append(("start", tag, kept))
 
@@ -292,9 +428,20 @@ class StructureParser(HTMLParser):
         self.events.append(("startend", tag, kept))
 
     def handle_endtag(self, tag: str) -> None:
+        if self._raw_stack and self._raw_stack[-1] == tag:
+            kind = self._raw_stack.pop()
+            content = self._raw_chunks.pop()
+            if content.strip():
+                if kind == "script":
+                    self.events.append(("script", normalize_script(content)))
+                else:
+                    self.events.append(("style", content))
         self.events.append(("end", tag))
 
     def handle_data(self, data: str) -> None:
+        if self._raw_stack:
+            self._raw_chunks[-1] += data
+            return
         visible = PLACEHOLDER_RE.sub("", data)
         if visible.strip():
             self.events.append(("text",))
@@ -315,18 +462,3 @@ def structure_events(transformed: str) -> list[tuple]:
     parser.close()
     return parser.events
 
-
-def inline_script_unsupported(parser: TemplateParser, file: str) -> list[Unsupported]:
-    """Return unsupported entries for inline <script> content in a template."""
-    return [
-        Unsupported(
-            file=file,
-            line=line,
-            kind="inline-script",
-            message=(
-                "inline <script> content is not audited or translated; "
-                "move UI text to the message catalog"
-            ),
-        )
-        for line in parser.inline_scripts
-    ]
