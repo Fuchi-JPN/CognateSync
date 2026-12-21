@@ -1,0 +1,80 @@
+{
+  "benchmark": "pr-06-mixed-stack",
+  "dataset": "mixed_stack",
+  "generated_at": "2026-12-21T04:31:32.871771+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "results": {
+    "python_flask": {
+      "seconds": 2.172,
+      "files_scanned": 8,
+      "units": 41,
+      "violations": 0,
+      "unsupported": 0,
+      "script_files": [
+        "app/mixed.ts"
+      ],
+      "template_files": [
+        "app/templates/index.html",
+        "app/templates/mixed.njk"
+      ],
+      "mirror_translated": 16,
+      "verify_passed": true,
+      "verify_checks": [
+        "V0",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6"
+      ],
+      "reference_stack": "python-flask",
+      "expected_script": true,
+      "expected_template": true,
+      "expected_template_engine": "nunjucks"
+    },
+    "node_express": {
+      "seconds": 1.918,
+      "files_scanned": 6,
+      "units": 38,
+      "violations": 0,
+      "unsupported": 0,
+      "script_files": [
+        "src/app.ts",
+        "src/i18n.ts",
+        "tests/app.test.ts",
+        "tests/gui.test.ts"
+      ],
+      "template_files": [
+        "src/templates/index.njk",
+        "src/templates/mixed.jinja"
+      ],
+      "mirror_translated": 1,
+      "verify_passed": true,
+      "verify_checks": [
+        "V0",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6"
+      ],
+      "reference_stack": "node-express",
+      "expected_script": true,
+      "expected_template": true,
+      "expected_template_engine": "jinja2"
+    }
+  },
+  "acceptance": {
+    "python_flask_typescript_scanned": true,
+    "python_flask_nunjucks_selected": true,
+    "node_express_jinja2_selected": true,
+    "python_flask_verify_passed": true,
+    "node_express_verify_passed": true
+  }
+}

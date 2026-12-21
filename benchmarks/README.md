@@ -77,4 +77,18 @@ the old dependency-copying behavior with the new dependency-excluding copy. It
 also runs mirror generation and packaging with the fixture's setup hook. The
 target is a 50% or greater reduction in copied bytes and copy time.
 
+## PR-06 mixed stack
+
+```sh
+python benchmarks/bench_mixed_stack.py \
+  --dataset mixed_stack \
+  --json-out benchmarks/results/2026-12-20/pr-06.json
+```
+
+The script adds a TypeScript file and a Nunjucks template to the Python-Flask
+fixture and a Jinja2 template to the Node-Express fixture, then runs audit,
+mirror, and predeploy verification. The targets are JavaScript/TypeScript
+scanned in the Python-Flask stack, per-file template engine selection, and
+verification passing for both fixtures.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

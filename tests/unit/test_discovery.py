@@ -73,7 +73,7 @@ def test_discover_prunes_default_excluded_dirs(tmp_path: Path) -> None:
     assert rels(files.script, root) == ["static/app.js"]
 
     result = run_audit(workspace)
-    assert result.files_scanned == 2
+    assert result.files_scanned == 3
     assert result.summary()["skipped_files"] == 0
 
 
