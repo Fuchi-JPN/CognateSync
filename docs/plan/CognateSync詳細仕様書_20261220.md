@@ -245,7 +245,7 @@ L3(デプロイ):
 
 ### 5.5 台帳(`units/ledger.yaml`)
 
-`Ledger`: `schema_version`、`project_id`、`units: list[LedgerUnit]`。unit id の重複禁止。
+`Ledger`: `schema_version`(v2)、`project_id`、`units: list[LedgerUnit]`。unit id の重複禁止。
 
 `LedgerUnit`:
 - `id`: `cs_<ULID26>`(必須)
@@ -254,11 +254,14 @@ L3(デプロイ):
 - `structure_path`: str \| null(構造パス)
 - `message_key`: str \| null(メッセージユニットのみ)
 - `source_hash`: 原文の SHA-256(`sha256:<hex>`)
-- `status`: `new` / `translated` / `approved` / `changed` / `review-required` / `deleted`(既定 `new`)
-- `current_translation`: `{lang, text}` \| null
-- `origin`: `{model, engine, config_hash, cache}` \| null(`cache` は `hit` / `miss`)
+- `status`: ソース状態 `new` / `changed` / `review-required` / `deleted`(既定 `new`)
+- `translations`: `dict[lang, {lang, text}]`(言語別の訳文)
+- `translation_statuses`: `dict[lang, status]`(`translated` / `approved`)
+- `origins`: `dict[lang, {model, engine, config_hash, cache}]`(`cache` は `hit` / `miss`)
 
-`ledger_hash` は canonical JSON の SHA-256。
+複数言語の訳文を同時に保持する。`ledger_hash` は canonical JSON の SHA-256。
+
+v1 台帳は読み込み時に v2 へ自動移行する(`current_translation` と unit 単位の `status`/`origin` を、その言語の `translations`/`translation_statuses`/`origins` へ写像)。永続化は `cognatesync ledger migrate` で行い、書き換え前に `.cognatesync/units/ledger.v1.bak.yaml` を作成する(ロールバックはこのバックアップを `ledger.yaml` に戻す)。
 
 ### 5.6 オーバーライド(`overrides/<lang>.yaml`)
 
@@ -275,6 +278,7 @@ L3(デプロイ):
 - `source_commit`: str \| null(git HEAD。git リポジトリでなければ null)
 - `source_hash`: ソースツリーハッシュ(`sha256:<hex>`)
 - `language`: 対象言語
+- `target_languages`: 設定上の対象言語リスト
 - `glossary_hash`: 用語集ハッシュ
 - `translation_memory_version`: 台帳ハッシュ
 - `translation_engine`: `{name, version, configuration_hash}`
@@ -425,8 +429,8 @@ L1 から以下を集める:
 - ID は `new_id("translation_unit")`
 
 一致した場合:
-- `source_hash` が変わった: status が `new` でなければ `changed`、`current_translation` をクリア
-- 同じ: `deleted` は翻訳があれば `translated`、なければ `new`;`new`/`changed` は翻訳があれば `translated`
+- `source_hash` が変わった: 訳文がある、または status が `new` でなければ `changed` にし、全言語の `translations` / `translation_statuses` / `origins` をクリア
+- 同じ: `deleted` / `changed` は `new` に戻す
 - `kind`、`path`、`structure_path`、`message_key`、`source_hash` を更新
 
 最後に、一致しなかった既存エントリは `deleted` にする(既に `deleted` はそのまま)。台帳は ID 順にソート。
@@ -565,11 +569,11 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 4. オーバーライド(`overrides/<lang>.yaml`)と対象言語カタログを読む
 5. 対象言語カタログのうち `status == approved` のメッセージを辞書化
 6. 各ユニットについて、以下の優先順で訳文を決める:
-   1. **オーバーライド**(unit ID 一致) — 保護トークン検証、status=`approved`、origin=`override`/`hit`、`overridden++`
-   2. **承認済みメッセージカタログ**(message unit かつ approved) — 保護トークン検証、status=`approved`、origin=`message-catalog`/`hit`、`catalog_approved++`
-   3. **既存訳文**(台帳に同一言語の訳文) — 再利用、`reused++`
-   4. **エンジン翻訳** — 同一 `(text, kind)` のユニットを 1 回だけ翻訳して fan-out。保護トークン検証、status=`translated`、origin=`engine`、`translated++`、重複分は `deduplicated++`
-   - status が `review-required` のユニットはスキップし `review_required++`
+   1. **オーバーライド**(unit ID 一致) — 保護トークン検証、その言語の status=`approved`、origin=`override`/`hit`、`overridden++`
+   2. **承認済みメッセージカタログ**(message unit かつ approved) — 保護トークン検証、その言語の status=`approved`、origin=`message-catalog`/`hit`、`catalog_approved++`
+   3. **既存訳文**(台帳のその言語の `translations[lang]`) — 再利用、`reused++`
+   4. **エンジン翻訳** — 同一 `(text, kind)` のユニットを 1 回だけ翻訳して fan-out。保護トークン検証、その言語の status=`translated`、origin=`engine`、`translated++`、重複分は `deduplicated++`
+   - ソース状態が `review-required` のユニットはスキップし `review_required++`
 7. 台帳を保存(原子的な書き込み。`checkpoint_every` ごとに途中保存)
 8. 対象言語カタログを書き出す(ソースカタログのキー順、訳文があるもののみ。status は approved なら approved、それ以外は draft)
 9. L2 ツリーを生成:
@@ -623,8 +627,8 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 ### V1: 翻訳網羅(`translation coverage`)
 
 - 高速監査(`fast=True`)で violations / unsupported がない
-- 全ユニットについて、status が `translated` か `approved`、訳文が対象言語で空でない
-- `review-required` は失敗
+- 全ユニットについて、対象言語の `translation_statuses[lang]` が `translated` か `approved`、その言語の訳文が存在して空でない
+- ソース状態が `review-required` は失敗
 - ソースカタログの全キーに対象カタログの訳文が存在(空でない)
 - 対象カタログに余分なキーがあれば失敗
 
@@ -832,6 +836,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 | `rules` | `--out`、`--stdout`、`--check`、`--json` | AGENTS.md の生成・表示・検査 |
 | `audit` | `--json`、`--fast` | 監査。`--fast` は AGENTS.md 検査を省略 |
 | `gate` | `--stage precommit|full`、`--json` | ゲート |
+| `ledger migrate` | `--dry-run`、`--json` | v1 台帳を言語別 v2 へ移行(バックアップ作成) |
 | `glossary lookup` | クエリ、`--json` | 用語検索(source / target / identifier の部分一致、大小文字無視) |
 | `glossary add-term` | `--en`、`--ja`、`--identifier`、`--note`、`--status`、`--json` | 用語追加 |
 | `glossary add-message` | `--key`、`--text`、`--status`、`--json` | ソースカタログにメッセージ追加(既存キーはエラー) |
@@ -912,7 +917,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 | GET | `/v1/project` | config、用語数、メッセージ数、ユニット状態数、manifest |
 | GET | `/v1/assets/glossary` | 用語集のダンプ |
 | GET | `/v1/assets/messages?lang=` | メッセージカタログのダンプ(既定はソース言語) |
-| GET | `/v1/units` | 台帳のユニット一覧 |
+| GET | `/v1/units` | 台帳のユニット一覧(言語別の translations / translation_statuses / origins を含む) |
 | GET | `/v1/reports` | レポートファイル名の一覧 |
 | GET | `/v1/reports/{name}` | レポート JSON |
 | GET | `/v1/manifest` | manifest JSON(なければ 404) |

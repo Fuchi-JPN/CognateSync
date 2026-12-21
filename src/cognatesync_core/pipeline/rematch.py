@@ -145,14 +145,14 @@ def rematch(units: list[TranslatableUnit], existing: Ledger, project_id: str) ->
         index.remove(entry)
 
         if entry.source_hash != unit.source_hash:
-            if entry.status != "new":
+            if entry.translations or entry.status != "new":
                 entry.status = "changed"
-            entry.current_translation = None
+            entry.translations = {}
+            entry.translation_statuses = {}
+            entry.origins = {}
         else:
-            if entry.status == "deleted":
-                entry.status = "translated" if entry.current_translation is not None else "new"
-            elif entry.status in ("new", "changed") and entry.current_translation is not None:
-                entry.status = "translated"
+            if entry.status in ("deleted", "changed"):
+                entry.status = "new"
 
         entry.kind = unit.kind
         entry.path = unit.file

@@ -98,8 +98,8 @@ def test_web_override_and_approve(client: TestClient, sample_workspace: Path) ->
         structure_path="message/inventory.title",
         message_key="inventory.title",
         source_hash="sha256:x",
-        status="translated",
-        current_translation=TranslationText(lang="ja", text="備品在庫管理"),
+        translations={"ja": TranslationText(lang="ja", text="備品在庫管理")},
+        translation_statuses={"ja": "translated"},
     )
     write_ledger(workspace, Ledger(project_id=project_id, units=[unit]))
     response = client.post(
@@ -109,9 +109,8 @@ def test_web_override_and_approve(client: TestClient, sample_workspace: Path) ->
     )
     assert response.status_code == 303
     ledger = load_ledger(workspace)
-    assert ledger.units[0].current_translation is not None
-    assert ledger.units[0].current_translation.text == "備品目録"
-    assert ledger.units[0].status == "approved"
+    assert ledger.units[0].translations["ja"].text == "備品目録"
+    assert ledger.units[0].translation_statuses["ja"] == "approved"
     overrides = load_overrides(workspace, "ja", project_id)
     assert overrides.entries[0].text == "備品目録"
     response = client.post(

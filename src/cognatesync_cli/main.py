@@ -10,6 +10,7 @@ from cognatesync_cli.commands import (
     glossary,
     init,
     job,
+    ledger,
     mcp,
     mirror,
     package,
@@ -34,6 +35,7 @@ cli.add_command(rules.rules_cmd)
 cli.add_command(audit.audit_cmd)
 cli.add_command(gate.gate_cmd)
 cli.add_command(glossary.glossary_group)
+cli.add_command(ledger.ledger_group)
 cli.add_command(status.status_cmd)
 cli.add_command(mirror.mirror_cmd)
 cli.add_command(verify.verify_cmd)

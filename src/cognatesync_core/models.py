@@ -230,6 +230,7 @@ class MarkerError(StrictModel):
 
 
 UnitStatus = Literal["new", "translated", "approved", "changed", "review-required", "deleted"]
+SourceStatus = Literal["new", "changed", "review-required", "deleted"]
 
 
 class TranslationText(StrictModel):
@@ -251,9 +252,10 @@ class LedgerUnit(StrictModel):
     structure_path: str | None = None
     message_key: str | None = None
     source_hash: str
-    status: UnitStatus = "new"
-    current_translation: TranslationText | None = None
-    origin: TranslationOrigin | None = None
+    status: SourceStatus = "new"
+    translations: dict[str, TranslationText] = Field(default_factory=dict)
+    translation_statuses: dict[str, UnitStatus] = Field(default_factory=dict)
+    origins: dict[str, TranslationOrigin] = Field(default_factory=dict)
 
     @field_validator("id")
     @classmethod
@@ -264,7 +266,7 @@ class LedgerUnit(StrictModel):
 
 
 class Ledger(StrictModel):
-    schema_version: int = 1
+    schema_version: int = 2
     project_id: str
     units: list[LedgerUnit] = Field(default_factory=list)
 
@@ -296,6 +298,7 @@ class Manifest(StrictModel):
     source_commit: str | None = None
     source_hash: str
     language: str
+    target_languages: list[str] = Field(default_factory=list)
     glossary_hash: str
     translation_memory_version: str
     translation_engine: TranslationEngineInfo
