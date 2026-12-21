@@ -83,8 +83,14 @@ def test_tsx_valid_file_has_no_unsupported() -> None:
     kinds = [unit.kind for unit in result.units]
     assert "comment" in kinds
     assert "string" in kinds
+    assert "jsx-text" in kinds
     lexical = extract_typescript(TSX_SOURCE, file="src/Card.tsx")
-    assert result.model_dump() == lexical.model_dump()
+    without_jsx = [
+        unit for unit in result.units if unit.kind != "jsx-text"
+    ]
+    assert [unit.model_dump() for unit in without_jsx] == [
+        unit.model_dump() for unit in lexical.units
+    ]
 
 
 def test_syntax_error_becomes_unsupported() -> None:

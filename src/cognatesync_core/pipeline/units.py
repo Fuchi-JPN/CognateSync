@@ -104,9 +104,13 @@ def collect_units(
             workspace, path, config, cache, source=source
         )
         for unit in extraction.units:
-            if unit.kind in ("template-text", "template-attribute") and is_natural_language(
-                unit.text
-            ):
+            if unit.kind in ("script-comment", "script-docstring"):
+                collect = True
+            elif unit.kind in ("template-text", "template-attribute", "script-string"):
+                collect = is_natural_language(unit.text)
+            else:
+                collect = False
+            if collect:
                 units.append(
                     TranslatableUnit(
                         kind=unit.kind,
@@ -127,6 +131,12 @@ def collect_units(
         )
         for unit in extraction.units:
             if unit.kind in ("comment", "docstring"):
+                collect = True
+            elif unit.kind == "jsx-text":
+                collect = is_natural_language(unit.text)
+            else:
+                collect = False
+            if collect:
                 units.append(
                     TranslatableUnit(
                         kind=unit.kind,

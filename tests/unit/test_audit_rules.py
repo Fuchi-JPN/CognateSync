@@ -97,12 +97,14 @@ def test_template_dynamic_key_is_violation(sample_workspace: Path) -> None:
     assert any(v.code == "CS-A005" for v in result.violations)
 
 
-def test_inline_script_is_unsupported(sample_workspace: Path) -> None:
+def test_inline_script_is_translatable(sample_workspace: Path) -> None:
     (sample_workspace / "app" / "templates" / "script.html").write_text(
-        "<script>var x = 1;</script>\n", encoding="utf-8"
+        '<script>\n// Deal cards to every player.\nconst label = "Deal cards";\n</script>\n',
+        encoding="utf-8",
     )
     result = run_audit(Workspace(sample_workspace))
-    assert any(u.kind == "inline-script" for u in result.unsupported)
+    assert not result.unsupported
+    assert not result.violations
 
 
 def test_pragma_is_not_natural_language(sample_workspace: Path) -> None:

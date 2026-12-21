@@ -358,6 +358,7 @@ L3(デプロイ):
 - 技術コメントの接頭辞: `eslint`、`@ts-`、`prettier-ignore`、`ts-ignore`、`istanbul ignore`、`c8 ignore`
 - マーカー解析・skip・unit_id は Python と同様
 - 文字列: `'...'`、`"..."`、テンプレートリテラルの定数部分(エスケープシーケンスは素通し、`${}` 内の文字列は対象外)
+- JSX テキスト(TSX 文法のみ、kind=`jsx-text`): 可視テキストをユニット化する。収集時は自然言語判定でフィルタする
 - `t()` 呼び出し: リテラル → キー、それ以外 → dynamic。`function t(` の宣言は除外。キー文字列はユニット化しない
 - 構文エラーは黙って無視せず `unsupported`(kind=`script-parse-error`)にする
 - tree-sitter のバイトオフセットは文字オフセットに変換して行・列を計算する(ASCII ソースは高速パス)
@@ -376,7 +377,9 @@ L3(デプロイ):
   - 属性の値はマーカー/プレースホルダを除いて可視テキストが空なら無視
 - `cognate:skip`(テンプレートコメント `{# ... #}` / `<!-- ... -->`)でユニット化を抑止
 - 構造パス: 要素パス + `text[i]` / `attr[name]` など
-- インライン `<script>` の内容は未対応(`unsupported`、kind=`inline-script`)
+- インライン `<script>` の内容は組み込み言語として抽出する: 保護後のコンテンツを tree-sitter(TypeScript 文法)で解析し、コメント / JSDoc / 文字列を kind=`script-comment` / `script-docstring` / `script-string` のユニットとして返す(行・列はテンプレート内位置に変換、`t()` キー検出も機能)。スクリプトの構文エラーは `unsupported`(kind=`script-parse-error`)
+- インラインスクリプトのテンプレートリテラルはユニット化されるがミラー適用の対象外(補間 `${...}` を保持するため)
+- インライン `<style>` の内容はユニット化しない
 - `t()` 呼び出し:
   - Jinja/Nunjucks の構文内の `t(...)` から、第 1 引数がクォート文字列なら静的キー(kwargs 付きも可)
   - それ以外は動的キー(`dynamic=True`)として CS-A005 の対象
@@ -388,8 +391,9 @@ L1 から以下を集める:
 
 1. Python のコメント・docstring(常に)
 2. テンプレートのテキスト/属性のうち、`is_natural_language(unit.text)` が真のもの
-3. スクリプトのコメント・docstring(全スタック)
-4. ソースメッセージカタログ(`.cognatesync/messages/en.yaml`)の全メッセージ
+3. スクリプトのコメント・docstring(全スタック)。TSX の JSX テキスト(kind=`jsx-text`)は自然言語判定が真のもの
+4. テンプレート内インライン `<script>` のコメント・JSDoc(kind=`script-comment` / `script-docstring`)と、自然言語の文字列(kind=`script-string`)
+5. ソースメッセージカタログ(`.cognatesync/messages/en.yaml`)の全メッセージ
 
 メッセージユニット:
 - `kind="message"`、`file=".cognatesync/messages/en.yaml"`、`line=0`
@@ -473,14 +477,15 @@ L1 から以下を集める:
 | コード | 名称 | 条件 |
 |---|---|---|
 | `CS-A001` | ハードコードされた自然言語 | kind が `string` / `template-text` / `template-attribute` で、自然言語判定が真 |
-| `CS-A002` | 非英語コメント/docstring | kind が `comment` / `docstring` で CJK を含む |
+| `CS-A002` | 非英語テキスト | kind が `comment` / `docstring` / `script-comment` / `script-docstring` / `script-string` / `jsx-text` で CJK を含む |
 | `CS-A003` | 未解決メッセージキー | `t()` の静的キーがソースカタログにない |
 | `CS-A004` | 不正マーカー | `cognate:id=` の ID が `cs_<ULID26>` でない |
 | `CS-A005` | 動的メッセージキー | `t()` のキーがリテラルでない |
 | `CS-A006` | AGENTS.md が古い | 生成ブロックが存在し、現在の config/glossary と不一致 |
-| `CS-A101` | 未対応構文 | 解析・トークナイズ・テンプレートエラー、インライン script など |
+| `CS-A101` | 未対応構文 | 解析・トークナイズ・テンプレートエラーなど |
 
 - テンプレートの text/attribute は **strict 判定**、Python/TS の `string` は通常判定
+- `script-string`(インラインスクリプト内)と `jsx-text` は翻訳対象のため、自然言語でも CS-A001 にはしない
 - `unsupported` は `ExitCode.UNSUPPORTED`(3)、違反は `ExitCode.AUDIT_VIOLATION`(4)
 
 ### 7.3 自然言語判定(`is_natural_language`)
@@ -569,8 +574,8 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 8. 対象言語カタログを書き出す(ソースカタログのキー順、訳文があるもののみ。status は approved なら approved、それ以外は draft)
 9. L2 ツリーを生成:
    - L1 をコピー(除外ディレクトリ。`node_modules` と `.venv` はコピーしない)
-   - コメント/docstring/文字列を `apply_python_translations` / `apply_typescript_translations` で反映
-   - テンプレートを `apply_template_translations` で反映
+   - コメント/docstring/文字列(JSX テキストを含む)を `apply_python_translations` / `apply_typescript_translations_treesitter` で反映
+   - テンプレート(インライン `<script>` のコメント・文字列を含む)を `apply_template_translations` で反映
    - `locales/<lang>.json` を生成(`{"messages": [{"key", "text"}]}`)
    - `.cognatesync/mirror/units.json` を生成(台帳のスナップショット)
 10. 結果: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved, deduplicated)`
@@ -634,8 +639,8 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 ### V4: 構造等価(`structural equivalence`)
 
 - Python: `ast.parse` の AST を比較。モジュール/クラス/関数の先頭 docstring は `<DOCSTRING>` に正規化
-- テンプレート: テンプレート構造イベントを比較
-- スクリプト: `strip_comments` 後のコード一致
+- テンプレート: テンプレート構造イベントを比較。インライン `<script>` の内容は `normalize_script` で正規化した形でイベントに含め、`<style>` の内容はそのまま含める
+- スクリプト: `normalize_script` 後のコード一致(コメントと JSX テキストは空白に、クォート文字列は引用符のみに、テンプレートリテラルは補間のみに正規化)。構文エラー時は `strip_comments` にフォールバック
 - ミラーにファイルがない、解析エラー、構造不一致は失敗
 
 ### V5: ビルド・テスト(`build and tests`)
@@ -1007,7 +1012,6 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 
 - **参照スタック**: `python-flask` と `node-express` のみ。他のフレームワーク・言語は未対応(抽出アダプターの追加が必要)
 - **ソース言語**: 英語のみ。対象言語は設定できるが、参照スタックの実行時カタログは `locales/<lang>.json` 形式
-- **インラインスクリプト**: テンプレート内の `<script>` は未対応(CS-A101)
 - **テンプレートの strict 監査**: 2 文字以上の英字を含む bare テキストは CS-A001(意図した仕様)。1 文字記号は許容
 - **Python/TS の自然言語判定**: 1 語だけの文字列は検出しない(ヒューリスティック)。テンプレートは strict で検出
 - **翻訳エンジン**: OpenAI 互換 API のみ。PLaMo 3 Translate 向けの `plamo_chat_template` に対応

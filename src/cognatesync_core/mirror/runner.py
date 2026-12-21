@@ -348,11 +348,17 @@ def run_mirror(
         translation = translations_by_entry.get(entry.id)
         if translation is None:
             continue
-        if unit.kind in ("comment", "docstring"):
+        if unit.kind in ("comment", "docstring", "jsx-text"):
             translations_by_file.setdefault(unit.file, []).append(
                 (unit.kind, unit.line, unit.column, translation)
             )
-        elif unit.kind in ("template-text", "template-attribute"):
+        elif unit.kind in (
+            "template-text",
+            "template-attribute",
+            "script-comment",
+            "script-docstring",
+            "script-string",
+        ):
             template_translations.setdefault(unit.file, {})[unit.structure_path] = translation
         elif unit.kind == "message" and unit.message_key:
             message_translations[unit.message_key] = translation

@@ -12,7 +12,6 @@ from cognatesync_core.extract.template_html import (
     TemplateParser,
     TemplateSpan,
     collect_message_keys,
-    inline_script_unsupported,
     structure_events,
     unprotect_template,
 )
@@ -137,6 +136,7 @@ def extract_template(source: str, file: str = "<string>") -> ExtractionResult:
         return result
 
     result.units.extend(parser.units)
+    result.message_keys.extend(parser.message_keys)
     result.marker_errors.extend(parser.marker_errors)
-    result.unsupported.extend(inline_script_unsupported(parser, file))
+    result.unsupported.extend(parser.unsupported)
     return result

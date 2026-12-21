@@ -19,7 +19,7 @@ from cognatesync_core.extract.registry import REGISTRY
 from cognatesync_core.models import Config, Ledger
 from cognatesync_core.workspace import Workspace
 
-CACHE_VERSION = f"{__version__}:analysis-1"
+CACHE_VERSION = f"{__version__}:analysis-2"
 
 
 def text_content_hash(text: str) -> str:

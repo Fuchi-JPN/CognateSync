@@ -1,0 +1,30 @@
+{
+  "benchmark": "pr-09-inline-script-jsx",
+  "dataset": "ds-07-single-html-poker",
+  "generated_at": "2026-12-21T14:11:37.129498+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "results": {
+    "audit_seconds": 0.0161,
+    "audit_units": 31,
+    "audit_violations": 0,
+    "inline_script_unsupported": 0,
+    "unsupported": 0,
+    "mirror_seconds": 0.031,
+    "mirror_translated": 12,
+    "v4_pass": true,
+    "ui_strings_total": 7,
+    "ui_strings_translated": 7
+  },
+  "acceptance": {
+    "no_inline_script_unsupported": true,
+    "audit_pass": true,
+    "mirror_success": true,
+    "v4_pass": true,
+    "ui_strings_translated": true,
+    "met": true
+  }
+}
