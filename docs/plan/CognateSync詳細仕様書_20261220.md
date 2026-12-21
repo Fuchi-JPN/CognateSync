@@ -187,6 +187,8 @@ L3(デプロイ):
 | `command` | str | — | サーバー起動コマンド(シェルで実行) |
 | `url` | str | — | 確認する URL |
 | `expect_text` | list[str] | `[]` | HTML に含まれるべき文字列 |
+| `expect_scripts` | list[str] | `[]` | HTML に含まれるべき Unicode スクリプト(§7.4。空なら対象言語から自動判定) |
+| `lang` | str \| null | `null` | `<html lang>` 属性に期待する値 |
 | `timeout_seconds` | float | `30.0` | 起動待ち・ページ読み込みのタイムアウト |
 | `executable_path` | str \| null | `null` | Chromium の実行ファイル(任意) |
 
@@ -481,7 +483,7 @@ L1 から以下を集める:
 | コード | 名称 | 条件 |
 |---|---|---|
 | `CS-A001` | ハードコードされた自然言語 | kind が `string` / `template-text` / `template-attribute` で、自然言語判定が真 |
-| `CS-A002` | 非英語テキスト | kind が `comment` / `docstring` / `script-comment` / `script-docstring` / `script-string` / `jsx-text` で CJK を含む |
+| `CS-A002` | 非ソース言語テキスト | kind が `comment` / `docstring` / `script-comment` / `script-docstring` / `script-string` / `jsx-text` で、文字がソース言語プロファイル(§7.4)外のスクリプトを含む |
 | `CS-A003` | 未解決メッセージキー | `t()` の静的キーがソースカタログにない |
 | `CS-A004` | 不正マーカー | `cognate:id=` の ID が `cs_<ULID26>` でない |
 | `CS-A005` | 動的メッセージキー | `t()` のキーがリテラルでない |
@@ -496,7 +498,7 @@ L1 から以下を集める:
 
 入力 `text`:
 1. strip して空なら False
-2. CJK を含むなら True
+2. 非 ASCII の字母(アクセント付き英字・漢字・ハングル等、§7.4)を含むなら True
 3. URL(`scheme://...`)、MIME(`type/subtype`)、SQL 先頭キーワードなら False
 4. `/`、`./`、`../`、`~/`、`\` で始まるなら False
 5. Jinja プレースホルダ(`__COGNATESYNC_JINJA_n__`)を除去した文字列を作る
@@ -510,7 +512,17 @@ L1 から以下を集める:
 
 SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH / PRAGMA / VACUUM / ATTACH / DETACH / BEGIN / COMMIT / ROLLBACK / SAVEPOINT / RELEASE / EXPLAIN / REINDEX / ANALYZE / VALUES / REPLACE / TRUNCATE / SET / SHOW / DESCRIBE / USE / CALL / GRANT / REVOKE。
 
-### 7.4 マーカー
+### 7.4 言語プロファイル(`langdetect`)
+
+- Unicode スクリプト範囲で文字のスクリプトを判定する(Latin / Greek / Cyrillic / Armenian / Hebrew / Arabic / Devanagari / Thai / Hiragana / Katakana / Han / Hangul)
+- `LANGUAGE_PROFILES`: 言語ごとの許容スクリプト(ja = ひらがな・カタカナ・漢字・ラテン、ko = ハングル・漢字・ラテン、fr = ラテン、不明言語はラテン)
+- `is_source_language_text(text, lang)`: テキストの字母スクリプトがすべてプロファイル内なら true(ASCII テキストは高速パス)
+- `contains_target_language(text, lang)`: ページが対象言語を表示しているかの判定。ja は漢字・ひらがな・カタカナ、ko はハングル(漢字は日中韓で共有のため除外)、ラテン言語(fr など)は非 ASCII ラテン字母(アクセント)を信号とする
+- `script_present(text, script)`: 明示指定用。未知のスクリプト名はエラー
+- `has_non_ascii_letters(text)`: 非 ASCII の字母判定(`is_natural_language` の早期 True に使用)
+- 精度が必要な場合は `checks.v6_browser.expect_scripts` / `expect_text` / `lang` で明示する
+
+### 7.5 マーカー
 
 - `cognate:skip` — そのユニットを翻訳・監査対象にしない
 - `cognate:translate` — 曖昧な文字列を翻訳対象にする(ユニット化の判定用)
@@ -520,7 +532,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - 不正な ID は `MarkerError` → CS-A004
 - テンプレートでは `{# ... #}` や `<!-- ... -->` のコメントで使用
 
-### 7.5 AGENTS.md
+### 7.6 AGENTS.md
 
 - 開始/終了マーカー: `<!-- cognatesync:rules:start -->` / `<!-- cognatesync:rules:end -->`
 - 内容: ローカリゼーションルール、参照スタック、用語表(英語用語と identifier)、マーカー説明
@@ -654,7 +666,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - 各コマンドはシェルで実行、タイムアウト 600 秒、`PYTHONDONTWRITEBYTECODE=1` を既定で設定
 - コマンドが未設定なら失敗
 
-### V6: 日本語 GUI(`Japanese GUI`)
+### V6: 対象言語 GUI(`target-language GUI`)
 
 - `_gui_errors(language, mirror, config, "V6(L2)")`:
   - `v6_commands` があれば実行(`COGNATESYNC_LANG=language`)
@@ -665,7 +677,9 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
   - URL が応答(<500)するまで `timeout_seconds` の間ポーリング
   - Playwright Chromium(ヘッドレス、`executable_path` 任意)で URL を開き `networkidle` まで待つ
   - `expect_text` の各文字列が HTML に含まれること
-  - HTML に日本語(CJK)が含まれること
+  - `expect_scripts` があれば、各スクリプト(§7.4)が HTML に含まれること
+  - なければ自動判定: `contains_target_language(html, lang)`。ja は漢字・ひらがな・カタカナ、ko はハングル、ラテン言語(fr など)は非 ASCII ラテン字母を信号とする
+  - `lang` があれば `<html lang>` 属性(`document.documentElement.lang`)が一致すること
   - 終了時にサーバーのプロセスグループを SIGTERM(必要なら kill)
 
 ### V7: デプロイ整合(`deployment integrity`)
@@ -760,13 +774,13 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 
 ### 13.1 処理(`run_spec`)
 
-- 入力: 日本語 Markdown
-- `source_lang` は引数 `language` または `config.target_langs[0]`(既定 `ja`)
-- 翻訳方向: 仕様言語(`ja`)→ ソース言語(`en`)
+- 入力: 仕様言語の Markdown
+- `source_lang`(仕様言語)は引数 `language` または `config.target_langs[0]`(なければ `ja`)
+- 翻訳方向: 仕様言語(`source_lang`)→ ソース言語(`target_lang` = `config.source_lang`)
 - エンジン: `create_engine(config.translation)`(引数で差し替え可)
 - 用語ペア: `oriented_glossary(glossary, source_lang, target_lang)`
 - 翻訳関数:
-  - テキストに CJK が含まれない場合はそのまま返す
+  - テキストに仕様言語の文字(§7.4 の判定)が含まれない場合はそのまま返す
   - 含む場合はエンジンに `kind`(`document` / `message`)で依頼
   - `{name}` プレースホルダの集合が変わったら `TranslationError`
 - Markdown 変換(`_translate_markdown`):
@@ -778,21 +792,21 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 ### 13.2 メッセージ抽出
 
 - 対象の引用符: 「」、『』、“”(バッククォートは対象外)
-- CJK を含むものだけ
+- 仕様言語の文字(§7.4)を含むものだけ
 - 同一テキストは最初の 1 回だけ、出現順
 - 登録:
   - 既存の対象言語カタログに対応するテキストがあれば、そのキーを再利用
   - 新規は `spec.message.m001` から順に、既存キーをスキップして割当
   - 英語テキストはエンジンで翻訳(`kind="message"`)、status=`draft`
-  - 日本語テキストは原文のまま、status=`approved`
+  - 仕様言語テキストは原文のまま、status=`approved`
   - プレースホルダは `extract_placeholders` で登録
-- `--prune`: 現在の仕様に存在しない `spec.message.*` エントリを en/ja カタログから削除
+- `--prune`: 現在の仕様に存在しない `spec.message.*` エントリをソース言語・仕様言語カタログから削除
 
 ### 13.3 用語(`--terms`)
 
 - YAML は `terms:` のリスト、またはリスト直接
-- 各項目: `ja`、`en`、`identifier`(任意)、`note`(任意)
-- 既存の (en, ja) ペアは追加しない
+- 各項目: 仕様言語キー(`ja` など)、`en`(= ソース言語キー)、`identifier`(任意)、`note`(任意)
+- 既存の (ソース言語, 仕様言語) ペアは追加しない
 - 新規は `Term(id=new_id("term"), status="draft")` として追加
 
 ### 13.4 出力(`docs/instructions.en.md`)
@@ -814,8 +828,8 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - `Application structure` / `Tests` はスタック別の内容を追加:
   - `python-flask`: Flask 3 + Jinja2 3 + pytest、app/、app/templates/、tests/、`python -m pytest -q tests`
   - `node-express`: Express 5 + Nunjucks 3 + TypeScript(strict、nodenext、commonjs)、src/、src/templates/、tests/、`tsc -p tsconfig.json`、`node --test`
-  - テスト規約: en/ja 両方で通す、`t("key")` 比較、HTML 比較は `markupsafe.escape`、404 応答の形式差に依存しない、Nunjucks の空配列 truthiness(`items|length > 0`)、`data-testid` と JSON 状態 API
-- `Message catalog references` に `- \`<key>\`: <English text>` を列挙
+  - テスト規約: ソース言語・仕様言語の両方で通す、`t("key")` 比較、HTML 比較は `markupsafe.escape`、404 応答の形式差に依存しない、Nunjucks の空配列 truthiness(`items|length > 0`)、`data-testid` と JSON 状態 API
+- `Message catalog references` に `- \`<key>\`: <ソース言語テキスト>` を列挙
 
 ### 13.5 結果と終了コード
 
@@ -975,13 +989,13 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 | `session_start` | `project_id?` | `project_id`、`name`、`reference_stack`、`workspace_root`、`allowed_paths`、`message_function`、`catalog_dir`、`glossary`(英語用語と identifier)、`rules`(AGENTS.md ブロック)。ID 不一致は `{error}` |
 | `lookup_term` | `query`、`context?` | `query`、`matches`(英語用語・identifier・status) |
 | `classify_string` | `text`、`kind?` | `text`、`classification`(`translate` / `skip` / `review-required`)、`reason` |
-| `register_ui_string` | `text`、`key`、`purpose?` | `status`、`key`、`text`、`placeholders`。キー不正・CJK・重複は `{status: error, error}` |
+| `register_ui_string` | `text`、`key`、`purpose?` | `status`、`key`、`text`、`placeholders`。キー不正・非ソース言語・重複は `{status: error, error}` |
 | `audit_working_tree` | `paths?` | `passed`、`exit_code`、`summary`、`violations`、`unsupported` |
 | `precommit_check` | `files?` | `passed`、`exit_code`、`violations`、`unsupported`(fast) |
 | `report_violations` | `unit_ids?`、`files?` | `violations`(fast、フィルタ可能) |
 
-- `classify_string`: 空 → skip、CJK → review-required、自然言語 → translate、それ以外 → skip
-- `register_ui_string`: メッセージキー形式・CJK 不可・重複不可。draft でソースカタログに追加
+- `classify_string`: 空 → skip、ソース言語プロファイル外の文字 → review-required、自然言語 → translate、それ以外 → skip
+- `register_ui_string`: メッセージキー形式・ソース言語のみ・重複不可。draft でソースカタログに追加
 - `paths` / `files` 引数は現実装ではフィルタに未使用(audit_working_tree / precommit_check)。`report_violations` は unit_ids / files でフィルタ
 
 ---
@@ -1016,7 +1030,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 ## 19. 制約・既知の制限
 
 - **参照スタック**: `python-flask` と `node-express` のみ。他のフレームワーク・言語は未対応(抽出アダプターの追加が必要)
-- **ソース言語**: 英語のみ。対象言語は設定できるが、参照スタックの実行時カタログは `locales/<lang>.json` 形式
+- **ソース言語**: 既定は英語。監査・spec・MCP の検出は言語プロファイル(§7.4)で行い、ja / ko / fr などに対応。参照スタックの実行時カタログは `locales/<lang>.json` 形式
 - **テンプレートの strict 監査**: 2 文字以上の英字を含む bare テキストは CS-A001(意図した仕様)。1 文字記号は許容
 - **Python/TS の自然言語判定**: 1 語だけの文字列は検出しない(ヒューリスティック)。テンプレートは strict で検出
 - **翻訳エンジン**: OpenAI 互換 API のみ。PLaMo 3 Translate 向けの `plamo_chat_template` に対応

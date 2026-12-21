@@ -159,6 +159,8 @@ class BrowserCheckConfig(StrictModel):
     command: str
     url: str
     expect_text: list[str] = Field(default_factory=list)
+    expect_scripts: list[str] = Field(default_factory=list)
+    lang: str | None = None
     timeout_seconds: float = 30.0
     executable_path: str | None = None
 

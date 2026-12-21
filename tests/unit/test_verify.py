@@ -14,9 +14,9 @@ from cognatesync_core.assets.glossary import load_glossary, write_glossary
 from cognatesync_core.assets.ledger import load_ledger, write_ledger
 from cognatesync_core.ids import new_id
 from cognatesync_core.mirror.runner import run_mirror
-from cognatesync_core.models import Term
+from cognatesync_core.models import BrowserCheckConfig, Term
 from cognatesync_core.verify import context as verify_context
-from cognatesync_core.verify.runner import run_verify
+from cognatesync_core.verify.runner import _page_language_errors, run_verify
 from cognatesync_core.workspace import Workspace
 
 
@@ -211,3 +211,90 @@ def test_v6_browser_check(mirrored) -> None:
     report = run_verify(workspace, "ja", mirror_path=mirror, suite="predeploy")
     failing = [check for check in report.checks if not check.passed]
     assert report.passed, failing
+
+
+def browser_config(**kwargs) -> BrowserCheckConfig:
+    return BrowserCheckConfig(command="x", url="http://127.0.0.1:9/", **kwargs)
+
+
+def test_v6_page_language_errors_ja() -> None:
+    config = browser_config()
+    assert (
+        _page_language_errors(
+            "<html><body>在庫を管理する</body></html>", "ja", "ja", config
+        )
+        == []
+    )
+    errors = _page_language_errors(
+        "<html><body>Hello world</body></html>", "ja", "ja", config
+    )
+    assert any("no ja text" in error for error in errors)
+
+
+def test_v6_page_language_errors_ko() -> None:
+    config = browser_config()
+    assert (
+        _page_language_errors(
+            "<html><body>재고 관리</body></html>", "ko", "ko", config
+        )
+        == []
+    )
+    errors = _page_language_errors(
+        "<html><body>在庫を管理する</body></html>", "ko", "ko", config
+    )
+    assert any("no ko text" in error for error in errors)
+
+
+def test_v6_page_language_errors_fr() -> None:
+    config = browser_config()
+    assert (
+        _page_language_errors(
+            "<html><body>Gestion des équipements</body></html>",
+            "fr",
+            "fr",
+            config,
+        )
+        == []
+    )
+    errors = _page_language_errors(
+        "<html><body>plain ascii only</body></html>", "fr", "fr", config
+    )
+    assert any("no fr text" in error for error in errors)
+
+
+def test_v6_expect_scripts() -> None:
+    config = browser_config(expect_scripts=["Hiragana", "Katakana"])
+    assert (
+        _page_language_errors("<html>ひらがな カタカナ</html>", "ja", "ja", config)
+        == []
+    )
+    errors = _page_language_errors(
+        "<html>ひらがなのみ</html>", "ja", "ja", config
+    )
+    assert any("Katakana" in error for error in errors)
+    unknown = browser_config(expect_scripts=["Klingon"])
+    errors = _page_language_errors("<html>text</html>", "ja", "ja", unknown)
+    assert any("unknown script" in error for error in errors)
+
+
+def test_v6_lang_attribute() -> None:
+    config = browser_config(lang="fr")
+    assert (
+        _page_language_errors(
+            "<html lang='fr'><body>équipements</body></html>",
+            "fr",
+            "fr",
+            config,
+        )
+        == []
+    )
+    errors = _page_language_errors(
+        "<html lang='en'><body>équipements</body></html>", "en", "fr", config
+    )
+    assert any("lang attribute" in error for error in errors)
+
+
+def test_v6_expect_text_still_checked() -> None:
+    config = browser_config(expect_text=["備品"])
+    errors = _page_language_errors("<html>在庫</html>", "ja", "ja", config)
+    assert any("expected text not found" in error for error in errors)

@@ -143,4 +143,18 @@ engine, checking that the `ja` translations survive the `fr` run and that V1,
 V2, and V3 pass for both languages. The targets are simultaneous retention of
 both languages, passing V1 for both, and no translation overwrite.
 
+## PR-11 language-independent detection
+
+```sh
+python benchmarks/bench_langdetect.py \
+  --runs 20 \
+  --json-out benchmarks/results/2026-12-20/pr-11.json
+```
+
+The script runs the script-profile detection (target and source language) over
+every fixture source text and compares the per-text cost with the legacy
+single CJK regex, while checking ja / ko / fr detection functionally. The
+targets are correct detection for all three languages and a per-text cost
+within a small fixed budget of the legacy check.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

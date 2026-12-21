@@ -18,13 +18,16 @@ from pydantic import ValidationError
 from cognatesync_core.analysis import AnalysisCache, cached_structure
 from cognatesync_core.assets.glossary import glossary_hash, load_glossary
 from cognatesync_core.assets.ledger import ledger_hash, load_ledger_or_empty
-from cognatesync_core.audit.rules import contains_cjk
 from cognatesync_core.audit.runner import discover_source_files
 from cognatesync_core.config import load_config
 from cognatesync_core.extract.template_select import template_structure_for_stack
 from cognatesync_core.extract.treesitter_typescript import (
     TSX_SUFFIXES,
     normalize_script,
+)
+from cognatesync_core.langdetect import (
+    contains_target_language,
+    script_present,
 )
 from cognatesync_core.mirror.runner import default_deploy_path, default_mirror_path
 from cognatesync_core.models import CheckResult, Manifest, VerifyReport
@@ -381,7 +384,42 @@ def check_v6(workspace: Workspace, language: str, mirror: Path) -> CheckResult:
     config = load_config(workspace)
     errors = _gui_errors(language, mirror, config, "V6(L2)")
     details = errors or ["GUI checks passed in L2"]
-    return CheckResult(id="V6", name="Japanese GUI", passed=not errors, details=details)
+    return CheckResult(
+        id="V6", name="target-language GUI", passed=not errors, details=details
+    )
+
+
+def _page_language_errors(
+    html: str,
+    page_lang: str | None,
+    language: str,
+    browser_config,
+) -> list[str]:
+    """Validate page content against the V6 browser expectations."""
+    errors: list[str] = []
+    for expected in browser_config.expect_text:
+        if expected not in html:
+            errors.append(f"V6 browser: expected text not found: {expected!r}")
+    if browser_config.expect_scripts:
+        for script in browser_config.expect_scripts:
+            try:
+                present = script_present(html, script)
+            except ValueError:
+                errors.append(f"V6 browser: unknown script: {script!r}")
+                continue
+            if not present:
+                errors.append(f"V6 browser: expected script not found: {script}")
+    elif not contains_target_language(html, language):
+        errors.append(
+            f"V6 browser: page contains no {language} text; configure "
+            "checks.v6_browser.expect_scripts/expect_text/lang for precision"
+        )
+    if browser_config.lang and (page_lang or "") != browser_config.lang:
+        errors.append(
+            f"V6 browser: html lang attribute is {page_lang!r}, "
+            f"expected {browser_config.lang!r}"
+        )
+    return errors
 
 
 def _browser_check(language: str, root: Path, config) -> list[str]:
@@ -434,13 +472,14 @@ def _browser_check(language: str, root: Path, config) -> list[str]:
                         timeout=browser_config.timeout_seconds * 1000,
                     )
                     html = page.content()
+                    page_lang = page.evaluate(
+                        "document.documentElement.lang || ''"
+                    )
                 finally:
                     browser.close()
-            for expected in browser_config.expect_text:
-                if expected not in html:
-                    errors.append(f"V6 browser: expected text not found: {expected!r}")
-            if not contains_cjk(html):
-                errors.append("V6 browser: page contains no Japanese text")
+            errors.extend(
+                _page_language_errors(html, page_lang, language, browser_config)
+            )
         elif not errors:
             errors.append(f"V6 browser: URL not reachable within {browser_config.timeout_seconds}s")
     finally:

@@ -1,0 +1,31 @@
+{
+  "benchmark": "pr-11-language-independent",
+  "dataset": "fixture-source-texts",
+  "generated_at": "2026-12-21T19:54:42.519835+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "results": {
+    "texts": 11,
+    "runs": 20,
+    "detection_seconds": 7e-05,
+    "detection_per_text_us": 6.51,
+    "legacy_cjk_per_text_us": 5.668,
+    "ratio": 1.1486,
+    "functional": {
+      "ja_detected": true,
+      "ko_detected": true,
+      "fr_detected": true,
+      "english_not_ja": true,
+      "english_is_source": true,
+      "korean_not_source_en": true
+    }
+  },
+  "acceptance": {
+    "languages_supported": true,
+    "within_budget": true,
+    "met": true
+  }
+}

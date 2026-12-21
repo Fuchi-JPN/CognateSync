@@ -162,3 +162,75 @@ def test_spec_prune_removes_stale_messages(sample_workspace: Path) -> None:
     ja_catalog = load_messages(workspace, "ja")
     assert not any(message.key.startswith("spec.message.") for message in en_catalog.messages)
     assert not any(message.key.startswith("spec.message.") for message in ja_catalog.messages)
+
+
+FRENCH_SPEC = """# Gestion des équipements
+
+## Périmètre
+
+Cette application gère les équipements.
+
+Afficher “Aucun équipement à afficher.” et utiliser “Rechercher l'équipement”.
+"""
+
+
+class FrenchEngine:
+    def __init__(self) -> None:
+        self.calls: list = []
+        self.mapping = {
+            "Gestion des équipements": "Equipment Management",
+            "Périmètre": "Scope",
+            "Cette application gère les équipements.": (
+                "This application manages equipment."
+            ),
+            "Aucun équipement à afficher.": "No equipment to display.",
+            "Rechercher l'équipement": "Search equipment",
+            (
+                "Afficher “Aucun équipement à afficher.” et utiliser "
+                "“Rechercher l'équipement”."
+            ): (
+                'Show "No equipment to display." and use "Search equipment".'
+            ),
+        }
+
+    def config_hash(self) -> str:
+        return "french-fake"
+
+    def translate(self, request):
+        self.calls.append(request)
+        text = self.mapping.get(request.text, "EN: " + request.text)
+        return TranslationResponse(text=text, finish_reason="stop", model="fake")
+
+
+def test_spec_french_language(sample_workspace: Path) -> None:
+    workspace = Workspace(sample_workspace)
+    spec_path = sample_workspace / "spec_fr.md"
+    spec_path.write_text(FRENCH_SPEC, encoding="utf-8")
+    engine = FrenchEngine()
+    result = run_spec(workspace, spec_path, language="fr", engine=engine)
+    output = result.output_path.read_text(encoding="utf-8")
+
+    assert "# Implementation Instructions (English)" in output
+    assert "Equipment Management" in output
+    assert "This application manages equipment." in output
+    assert result.messages_added == 2
+    assert any(
+        item["fr"] == "Aucun équipement à afficher."
+        and item["en"] == "No equipment to display."
+        for item in result.messages
+    )
+    assert any(
+        item["fr"] == "Rechercher l'équipement"
+        and item["en"] == "Search equipment"
+        for item in result.messages
+    )
+
+    en_catalog = load_messages(workspace, "en")
+    fr_catalog = load_messages(workspace, "fr")
+    assert any(
+        message.text == "No equipment to display." for message in en_catalog.messages
+    )
+    assert any(
+        message.text == "Aucun équipement à afficher."
+        for message in fr_catalog.messages
+    )
