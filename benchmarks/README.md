@@ -48,4 +48,20 @@ with a warm cache. The target is a warm-cache verify at least 2x faster than
 the no-cache baseline, with extraction, structure, and ledger hit rates of at
 least 90%.
 
+## PR-04 translation execution
+
+```sh
+python benchmarks/bench_translation.py \
+  --units 1000 \
+  --latency-ms 100 \
+  --concurrency 8 \
+  --json-out benchmarks/results/2026-12-20/pr-04.json
+```
+
+The script compares sequential and 8-way concurrent translation, retries
+transient failures, resumes from a checkpoint, and checks in-run
+deduplication. The targets are a 4x or better speedup with 8 workers, a
+successful run with transient retries, no re-translation of completed units
+after resume, and one request per duplicate text.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

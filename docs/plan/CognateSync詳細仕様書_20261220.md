@@ -164,6 +164,10 @@ L3(デプロイ):
 | `translation.model` | str | `""` | モデル ID |
 | `translation.api_key_env` | str | `""` | API キーを入れる環境変数名 |
 | `translation.params` | dict | `{}` | エンジン固有パラメータ |
+| `translation.concurrency` | int | `1` | 同時翻訳数(1 以上) |
+| `translation.retry.max_attempts` | int | `3` | リトライを含む最大試行回数(1 以上) |
+| `translation.retry.backoff_seconds` | float | `1.0` | 指数バックオフの基準秒(0 以上) |
+| `translation.checkpoint_every` | int | `50` | 台帳を保存する単位ユニット数(1 以上) |
 | `checks.v5_commands` | list[str] | `[]` | ビルド・テストコマンド |
 | `checks.v6_commands` | list[str] | `[]` | GUI テストコマンド |
 | `checks.v6_browser` | object \| null | `null` | 実ブラウザチェック |
@@ -192,6 +196,7 @@ L3(デプロイ):
 ハッシュ:
 - `config_hash(config) = sha256(canonical_json(config.model_dump(mode="json")))`
 - `canonical_json`: `json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))`
+- `translation_config_hash` は `engine`、`endpoint`、`model`、`api_key_env`、`params` のみを対象とし、実行設定(`concurrency`、`retry`、`checkpoint_every`)は含めない
 
 ---
 
@@ -514,8 +519,10 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - タイムアウト: `params.timeout`(既定 600 秒)
 - `finish_reason == "length"` のとき、1 回だけ `max_tokens` を 2 倍にして再試行
 - `finish_reason != "stop"` はエラー
-- `config_hash()` は `translation_config_hash(config)`(canonical JSON の SHA-256)
+- `config_hash()` は `translation_config_hash(config)`(canonical JSON の SHA-256。`concurrency`、`retry`、`checkpoint_every` は含めない)
 - 例外は `TranslationError`(CLI では終了コード 6)
+- `TranslationError.retryable` は HTTP 429/5xx とネットワークエラーで true、その他の 4xx と不正レスポンスで false
+- `translate_with_retry(engine, request, retry)` は `retryable=True` の例外を `backoff_seconds * 2^attempt` で再試行する。mirror と spec で使用
 
 ---
 
@@ -537,9 +544,9 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
    1. **オーバーライド**(unit ID 一致) — 保護トークン検証、status=`approved`、origin=`override`/`hit`、`overridden++`
    2. **承認済みメッセージカタログ**(message unit かつ approved) — 保護トークン検証、status=`approved`、origin=`message-catalog`/`hit`、`catalog_approved++`
    3. **既存訳文**(台帳に同一言語の訳文) — 再利用、`reused++`
-   4. **エンジン翻訳** — 保護トークン検証、status=`translated`、origin=`engine`、`translated++`
+   4. **エンジン翻訳** — 同一 `(text, kind)` のユニットを 1 回だけ翻訳して fan-out。保護トークン検証、status=`translated`、origin=`engine`、`translated++`、重複分は `deduplicated++`
    - status が `review-required` のユニットはスキップし `review_required++`
-7. 台帳を保存
+7. 台帳を保存(原子的な書き込み。`checkpoint_every` ごとに途中保存)
 8. 対象言語カタログを書き出す(ソースカタログのキー順、訳文があるもののみ。status は approved なら approved、それ以外は draft)
 9. L2 ツリーを生成:
    - L1 をコピー(除外ディレクトリ。`node-express` は `node_modules` を保持)
@@ -547,7 +554,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
    - テンプレートを `apply_template_translations` で反映
    - `locales/<lang>.json` を生成(`{"messages": [{"key", "text"}]}`)
    - `.cognatesync/mirror/units.json` を生成(台帳のスナップショット)
-10. 結果: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved)`
+10. 結果: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved, deduplicated)`
 
 ### 9.3 保護トークンの検証
 
@@ -564,6 +571,15 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - Web 管理画面の「翻訳ユニット」で override 保存または承認
 - または対象言語カタログに承認済みエントリを追加
 - 再び `mirror` を実行すると、override/承認済みが優先される
+
+### 9.6 翻訳の並列実行とチェックポイント
+
+- `translation.concurrency` の並列度で `ThreadPoolExecutor` を使い、エンジン呼び出しのみをワーカーで実行する。台帳の更新はメインスレッドで行い、ファイル・テンプレート・メッセージへの反映は割り当て順に行う。
+- 同一の `(text, kind)` のユニットは 1 回だけ翻訳し、結果を fan-out する。初回のユニットは origin の cache=`miss`、重複分は `hit` とし、`deduplicated` を増やす。
+- `translation.retry.max_attempts` と `translation.retry.backoff_seconds` に従い、`retryable=True` の `TranslationError` を指数バックオフで再試行する。HTTP 429/5xx とネットワークエラーが対象。HTTP 4xx(429 を除く)や不正なレスポンスは再試行しない。
+- `translation.checkpoint_every` 単位の完了ごとに台帳を原子的に保存する。途中で失敗した場合は、完了済みの翻訳を保存してから例外を再送出する。再実行時は保存済みの訳文を再利用する。
+- `write_ledger` は一時ファイルに書いて `os.replace` する。
+- `MirrorResult` は `deduplicated` を含む。CLI の mirror サマリーにも含める。
 
 ---
 

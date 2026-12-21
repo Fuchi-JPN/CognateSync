@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from cognatesync_core.mirror.source_edit import (
 )
 from cognatesync_core.models import (
     Ledger,
+    LedgerUnit,
     MessageCatalog,
     MessageEntry,
     TranslationOrigin,
@@ -29,6 +31,7 @@ from cognatesync_core.models import (
 )
 from cognatesync_core.pipeline.rematch import rematch
 from cognatesync_core.pipeline.units import (
+    TranslatableUnit,
     collect_units,
     oriented_glossary,
     protected_tokens,
@@ -39,6 +42,7 @@ from cognatesync_core.translate.engine import (
     TranslationError,
     TranslationRequest,
     create_engine,
+    translate_with_retry,
 )
 from cognatesync_core.workspace import Workspace
 
@@ -77,6 +81,14 @@ class MirrorResult:
     ledger: Ledger
     overridden: int = 0
     catalog_approved: int = 0
+    deduplicated: int = 0
+
+
+@dataclass
+class _TranslationGroup:
+    key: tuple[str, str]
+    primary: tuple[TranslatableUnit, LedgerUnit]
+    members: list[tuple[TranslatableUnit, LedgerUnit]]
 
 
 def default_mirror_path(workspace: Workspace, language: str) -> Path:
@@ -232,23 +244,22 @@ def run_mirror(
     review = 0
     overridden = 0
     catalog_approved = 0
-    translations_by_file: dict[str, list[tuple[str, int, int, str]]] = {}
-    template_translations: dict[str, dict[str, str]] = {}
-    message_translations: dict[str, str] = {}
-    message_statuses: dict[str, str] = {}
+    deduplicated = 0
+    translations_by_entry: dict[str, str] = {}
+    groups: dict[tuple[str, str], _TranslationGroup] = {}
+    group_order: list[tuple[str, str]] = []
 
     for unit, entry in outcome.assignments:
         if entry.status == "review-required":
             review += 1
             continue
-        translation: str
         if entry.id in overrides:
             override_text = overrides[entry.id]
             validate_translation(unit.text, override_text)
             entry.current_translation = TranslationText(lang=language, text=override_text)
             entry.status = "approved"
             entry.origin = TranslationOrigin(engine="override", cache="hit")
-            translation = override_text
+            translations_by_entry[entry.id] = override_text
             overridden += 1
         elif unit.kind == "message" and unit.message_key in approved_messages:
             approved_text = approved_messages[unit.message_key]
@@ -256,39 +267,100 @@ def run_mirror(
             entry.current_translation = TranslationText(lang=language, text=approved_text)
             entry.status = "approved"
             entry.origin = TranslationOrigin(engine="message-catalog", cache="hit")
-            translation = approved_text
+            translations_by_entry[entry.id] = approved_text
             catalog_approved += 1
         elif (
             entry.current_translation is not None
             and entry.current_translation.lang == language
             and entry.current_translation.text
         ):
-            translation = entry.current_translation.text
+            translations_by_entry[entry.id] = entry.current_translation.text
             reused += 1
         else:
-            response = engine.translate(
-                TranslationRequest(
-                    unit_id=entry.id,
-                    text=unit.text,
-                    source_lang=config.source_lang,
-                    target_lang=language,
-                    kind=unit.kind,
-                    glossary=glossary_pairs,
-                    context=context_text,
+            key = (unit.text, unit.kind)
+            group = groups.get(key)
+            if group is None:
+                group = _TranslationGroup(
+                    key=key, primary=(unit, entry), members=[]
                 )
-            )
-            validate_translation(unit.text, response.text)
-            entry.current_translation = TranslationText(lang=language, text=response.text)
-            entry.status = "translated"
-            entry.origin = TranslationOrigin(
-                model=response.model,
-                engine=config.translation.engine,
-                config_hash=engine.config_hash(),
-                cache="miss",
-            )
-            translation = response.text
-            translated += 1
+                groups[key] = group
+                group_order.append(key)
+            group.members.append((unit, entry))
 
+    if group_order:
+        engine_hash = engine.config_hash()
+        retry = config.translation.retry
+        concurrency = max(1, config.translation.concurrency)
+        checkpoint_every = max(1, config.translation.checkpoint_every)
+        checkpoint_counter = 0
+        first_error: Exception | None = None
+
+        def _translate_group(group: _TranslationGroup):
+            unit, entry = group.primary
+            request = TranslationRequest(
+                unit_id=entry.id,
+                text=unit.text,
+                source_lang=config.source_lang,
+                target_lang=language,
+                kind=unit.kind,
+                glossary=glossary_pairs,
+                context=context_text,
+            )
+            return translate_with_retry(engine, request, retry)
+
+        with ThreadPoolExecutor(max_workers=concurrency) as executor:
+            futures = {
+                executor.submit(_translate_group, groups[key]): key
+                for key in group_order
+            }
+            for future in as_completed(futures):
+                key = futures[future]
+                group = groups[key]
+                try:
+                    response = future.result()
+                    for unit, _entry in group.members:
+                        validate_translation(unit.text, response.text)
+                    primary_entry = group.primary[1]
+                    for _unit, entry in group.members:
+                        entry.current_translation = TranslationText(
+                            lang=language, text=response.text
+                        )
+                        entry.status = "translated"
+                        entry.origin = TranslationOrigin(
+                            model=response.model,
+                            engine=config.translation.engine,
+                            config_hash=engine_hash,
+                            cache="miss" if entry is primary_entry else "hit",
+                        )
+                        translations_by_entry[entry.id] = response.text
+                        translated += 1
+                        if entry is not primary_entry:
+                            deduplicated += 1
+                except Exception as exc:  # noqa: BLE001 - recorded and re-raised below
+                    if first_error is None:
+                        first_error = exc
+                    continue
+                checkpoint_counter += len(group.members)
+                if checkpoint_counter >= checkpoint_every:
+                    write_ledger(workspace, ledger)
+                    checkpoint_counter = 0
+
+        if first_error is not None:
+            write_ledger(workspace, ledger)
+            raise first_error
+
+    write_ledger(workspace, ledger)
+
+    translations_by_file: dict[str, list[tuple[str, int, int, str]]] = {}
+    template_translations: dict[str, dict[str, str]] = {}
+    message_translations: dict[str, str] = {}
+    message_statuses: dict[str, str] = {}
+    for unit, entry in outcome.assignments:
+        if entry.status == "review-required":
+            continue
+        translation = translations_by_entry.get(entry.id)
+        if translation is None:
+            continue
         if unit.kind in ("comment", "docstring"):
             translations_by_file.setdefault(unit.file, []).append(
                 (unit.kind, unit.line, unit.column, translation)
@@ -300,8 +372,6 @@ def run_mirror(
             message_statuses[unit.message_key] = (
                 "approved" if entry.status == "approved" else "draft"
             )
-
-    write_ledger(workspace, ledger)
 
     source_catalog = load_messages(workspace, config.source_lang)
     target_entries: list[MessageEntry] = []
@@ -343,4 +413,5 @@ def run_mirror(
         ledger=ledger,
         overridden=overridden,
         catalog_approved=catalog_approved,
+        deduplicated=deduplicated,
     )

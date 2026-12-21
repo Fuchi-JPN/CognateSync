@@ -8,12 +8,15 @@ import urllib.error
 
 import pytest
 
-from cognatesync_core.models import TranslationConfig
+from cognatesync_core.models import RetryConfig, TranslationConfig
 from cognatesync_core.translate.engine import (
     OpenAICompatibleEngine,
     TranslationError,
     TranslationRequest,
+    TranslationResponse,
     create_engine,
+    translate_with_retry,
+    translation_config_hash,
 )
 
 
@@ -129,3 +132,113 @@ def test_missing_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_unknown_engine() -> None:
     with pytest.raises(TranslationError):
         create_engine(TranslationConfig(engine="nope"))
+
+
+def test_translation_config_hash_ignores_execution_settings() -> None:
+    base = make_config(mode="plamo_chat_template")
+    tuned = TranslationConfig(
+        engine="openai_compatible",
+        endpoint="http://127.0.0.1:9/v1",
+        model="test-model",
+        api_key_env="",
+        params={"mode": "plamo_chat_template"},
+        concurrency=8,
+        retry=RetryConfig(max_attempts=5, backoff_seconds=0.1),
+        checkpoint_every=1,
+    )
+    assert translation_config_hash(base) == translation_config_hash(tuned)
+
+
+def test_translation_config_validates_execution_settings() -> None:
+    with pytest.raises(ValueError):
+        TranslationConfig(concurrency=0)
+    with pytest.raises(ValueError):
+        TranslationConfig(checkpoint_every=0)
+    with pytest.raises(ValueError):
+        RetryConfig(max_attempts=0)
+    with pytest.raises(ValueError):
+        RetryConfig(backoff_seconds=-1)
+
+
+def test_translate_with_retry_retries_retryable_errors() -> None:
+    class FlakyEngine:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def config_hash(self) -> str:
+            return "flaky"
+
+        def translate(self, request):
+            self.calls += 1
+            if self.calls < 3:
+                raise TranslationError("temporary", retryable=True)
+            return TranslationResponse("ok", "stop", "fake")
+
+    engine = FlakyEngine()
+    response = translate_with_retry(
+        engine,
+        make_request(),
+        RetryConfig(max_attempts=3, backoff_seconds=0),
+    )
+    assert response.text == "ok"
+    assert engine.calls == 3
+
+
+def test_translate_with_retry_stops_on_non_retryable_error() -> None:
+    class BadEngine:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def config_hash(self) -> str:
+            return "bad"
+
+        def translate(self, request):
+            self.calls += 1
+            raise TranslationError("bad request", retryable=False)
+
+    engine = BadEngine()
+    with pytest.raises(TranslationError, match="bad request"):
+        translate_with_retry(
+            engine,
+            make_request(),
+            RetryConfig(max_attempts=3, backoff_seconds=0),
+        )
+    assert engine.calls == 1
+
+
+def test_translate_with_retry_exhausts_attempts() -> None:
+    class AlwaysFailEngine:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def config_hash(self) -> str:
+            return "always-fail"
+
+        def translate(self, request):
+            self.calls += 1
+            raise TranslationError("temporary", retryable=True)
+
+    engine = AlwaysFailEngine()
+    with pytest.raises(TranslationError, match="temporary"):
+        translate_with_retry(
+            engine,
+            make_request(),
+            RetryConfig(max_attempts=2, backoff_seconds=0),
+        )
+    assert engine.calls == 2
+
+
+def test_openai_engine_marks_retryable_http_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine = OpenAICompatibleEngine(make_config())
+
+    def fake_urlopen(req, timeout=None):
+        raise urllib.error.HTTPError(
+            req.full_url, 500, "Server Error", {}, io.BytesIO(b"server error")
+        )
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    with pytest.raises(TranslationError) as exc:
+        engine.translate(make_request())
+    assert exc.value.retryable is True

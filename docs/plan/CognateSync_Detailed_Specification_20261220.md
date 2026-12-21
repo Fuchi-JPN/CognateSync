@@ -166,6 +166,10 @@ L3 (deployment):
 | `translation.model` | str | `""` | Model ID |
 | `translation.api_key_env` | str | `""` | Name of the environment variable holding the API key |
 | `translation.params` | dict | `{}` | Engine-specific parameters |
+| `translation.concurrency` | int | `1` | Number of concurrent translations (≥ 1) |
+| `translation.retry.max_attempts` | int | `3` | Maximum attempts including the first (≥ 1) |
+| `translation.retry.backoff_seconds` | float | `1.0` | Base seconds for exponential backoff (≥ 0) |
+| `translation.checkpoint_every` | int | `50` | Number of completed units between ledger saves (≥ 1) |
 | `checks.v5_commands` | list[str] | `[]` | Build and test commands |
 | `checks.v6_commands` | list[str] | `[]` | GUI test commands |
 | `checks.v6_browser` | object \| null | `null` | Real-browser check |
@@ -194,6 +198,7 @@ Keys used in `translation.params`:
 Hashes:
 - `config_hash(config) = sha256(canonical_json(config.model_dump(mode="json")))`
 - `canonical_json`: `json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))`
+- `translation_config_hash` covers only `engine`, `endpoint`, `model`, `api_key_env`, and `params`; execution settings (`concurrency`, `retry`, `checkpoint_every`) are excluded
 
 ---
 
@@ -516,8 +521,10 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 - Timeout: `params.timeout` (default 600 seconds)
 - When `finish_reason == "length"`, retry once with `max_tokens` doubled
 - `finish_reason != "stop"` is an error
-- `config_hash()` is `translation_config_hash(config)` (SHA-256 of canonical JSON)
+- `config_hash()` is `translation_config_hash(config)` (SHA-256 of canonical JSON; `concurrency`, `retry`, and `checkpoint_every` are excluded)
 - Exceptions are `TranslationError` (exit code 6 in the CLI)
+- `TranslationError.retryable` is true for HTTP 429/5xx and network errors, and false for other 4xx responses and invalid responses
+- `translate_with_retry(engine, request, retry)` retries `retryable=True` errors with `backoff_seconds * 2^attempt`; used by mirror and spec
 
 ---
 
@@ -539,9 +546,9 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
    1. **Override** (unit ID match) — protected token validation, status=`approved`, origin=`override`/`hit`, `overridden++`
    2. **Approved message catalog** (message unit and approved) — protected token validation, status=`approved`, origin=`message-catalog`/`hit`, `catalog_approved++`
    3. **Existing translation** (translation in the same language in the ledger) — reuse, `reused++`
-   4. **Engine translation** — protected token validation, status=`translated`, origin=`engine`, `translated++`
+   4. **Engine translation** — translate each distinct `(text, kind)` once and fan out; protected token validation, status=`translated`, origin=`engine`, `translated++`, with duplicates counted in `deduplicated++`
    - Units with status `review-required` are skipped and `review_required++`
-7. Save the ledger
+7. Save the ledger (atomic write; periodic saves every `checkpoint_every` completed units)
 8. Write out the target-language catalog (in the key order of the source catalog, only entries that have translations; status is approved if approved, otherwise draft)
 9. Generate the L2 tree:
    - Copy L1 (excluded directories. `node-express` retains `node_modules`)
@@ -549,7 +556,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
    - Apply templates with `apply_template_translations`
    - Generate `locales/<lang>.json` (`{"messages": [{"key", "text"}]}`)
    - Generate `.cognatesync/mirror/units.json` (snapshot of the ledger)
-10. Result: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved)`
+10. Result: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved, deduplicated)`
 
 ### 9.3 Protected Token Validation
 
@@ -566,6 +573,15 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 - Save an override or approve in the Web admin screen's "Translation Units"
 - Or add an approved entry to the target-language catalog
 - Running `mirror` again prioritizes overrides/approved entries
+
+### 9.6 Concurrent Translation and Checkpointing
+
+- Use `ThreadPoolExecutor` with `translation.concurrency` workers; only engine calls run in workers. The ledger is updated in the main thread, and file/template/message translations are applied in assignment order.
+- Translate each distinct `(text, kind)` once and fan out the result. The primary unit gets origin cache=`miss`, duplicates get `hit`, and `deduplicated` is incremented.
+- Retry `retryable=True` `TranslationError` with exponential backoff according to `translation.retry.max_attempts` and `translation.retry.backoff_seconds`. HTTP 429/5xx and network errors are retryable; other 4xx responses and invalid responses are not.
+- Save the ledger atomically every `translation.checkpoint_every` completed units. On failure, save completed translations and re-raise the exception. A rerun reuses the saved translations.
+- `write_ledger` writes a temporary file and uses `os.replace`.
+- `MirrorResult` includes `deduplicated`, and the CLI mirror summary includes it.
 
 ---
 
