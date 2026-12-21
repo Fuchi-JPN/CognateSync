@@ -119,21 +119,21 @@ L2(ミラー):
 - L1 のコピー(除外ディレクトリを除く)+ 翻訳の反映
 - `locales/<lang>.json`(実行時カタログ)
 - `.cognatesync/mirror/units.json`(翻訳ユニットのスナップショット)
-- Node.js スタックでは `node_modules` を同梱
+- Node.js スタックでは `node_modules` と `.venv` は同梱せず、必要なら `checks.setup_commands` で用意する
 
 L3(デプロイ):
 - L2 のコピー(除外ディレクトリを除く)
 - `.cognatesync` は含まない
 - `cognatesync-manifest.json` を含む
 - `cognate:id=...` の追跡注記は除去
-- Node.js スタックでは `node_modules` を同梱
+- Node.js スタックでは `node_modules` と `.venv` は同梱せず、必要なら `checks.setup_commands` で用意する
 
 ### 3.3 除外ディレクトリ
 
 - ソース探索(`discover_source_files`): `.git`、`.cognatesync` を常に除外。`scan.use_default_excludes` が true(既定)のとき、`.venv`、`venv`、`node_modules`、`__pycache__`、`.pytest_cache`、`.ruff_cache`、`.mypy_cache`、`dist`、`build`、`target`、`.next`、`.nuxt`、`coverage`、`vendor`、`Pods`、`.gradle`、`.tox`、`.nox`、`.eggs`、`out`、`.cache`、`.parcel-cache`、`.turbo`、`.svelte-kit`、`.angular`、`bower_components`、`*.egg-info` を除外
 - 追加で `scan.exclude`(gitignore 形式)を適用し、`scan.respect_gitignore` が true(既定)なら各ディレクトリの `.gitignore` を尊重する
 - ソースツリーハッシュ: 常時除外、既定の除外ディレクトリ、`scan.exclude`、`*.egg-info` を適用する。既存 manifest との互換性のため、`.gitignore` と `scan.include` は適用しない
-- ミラー/パッケージのコピー: 上記に加え、`*.egg-info`。`node_modules` は `node-express` のときだけ保持し、その内部のキャッシュ類は除外
+- ミラー/パッケージのコピー: 上記に加え、`*.egg-info`。`node_modules` と `.venv` はコピーせず、必要なら `checks.setup_commands` で依存を用意する
 
 ### 3.4 ソースファイルの種類
 
@@ -168,6 +168,7 @@ L3(デプロイ):
 | `translation.retry.max_attempts` | int | `3` | リトライを含む最大試行回数(1 以上) |
 | `translation.retry.backoff_seconds` | float | `1.0` | 指数バックオフの基準秒(0 以上) |
 | `translation.checkpoint_every` | int | `50` | 台帳を保存する単位ユニット数(1 以上) |
+| `checks.setup_commands` | list[str] | `[]` | V5/V7 の前に mirror/deploy で実行するセットアップコマンド |
 | `checks.v5_commands` | list[str] | `[]` | ビルド・テストコマンド |
 | `checks.v6_commands` | list[str] | `[]` | GUI テストコマンド |
 | `checks.v6_browser` | object \| null | `null` | 実ブラウザチェック |
@@ -549,7 +550,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 7. 台帳を保存(原子的な書き込み。`checkpoint_every` ごとに途中保存)
 8. 対象言語カタログを書き出す(ソースカタログのキー順、訳文があるもののみ。status は approved なら approved、それ以外は draft)
 9. L2 ツリーを生成:
-   - L1 をコピー(除外ディレクトリ。`node-express` は `node_modules` を保持)
+   - L1 をコピー(除外ディレクトリ。`node_modules` と `.venv` はコピーしない)
    - コメント/docstring/文字列を `apply_python_translations` / `apply_typescript_translations` で反映
    - テンプレートを `apply_template_translations` で反映
    - `locales/<lang>.json` を生成(`{"messages": [{"key", "text"}]}`)
@@ -621,6 +622,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 
 ### V5: ビルド・テスト(`build and tests`)
 
+- `checks.setup_commands` が非空なら、L2 で V5 の前に実行する(`COGNATESYNC_LANG=language`、`COGNATESYNC_SOURCE_ROOT=<L1 root>`)。空ならスキップ
 - `checks.v5_commands` を L1(`COGNATESYNC_LANG=source_lang`)と L2(`COGNATESYNC_LANG=language`)で実行
 - 各コマンドはシェルで実行、タイムアウト 600 秒、`PYTHONDONTWRITEBYTECODE=1` を既定で設定
 - コマンドが未設定なら失敗
@@ -647,6 +649,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - `cognatesync-manifest.json` が存在し、有効
   - `project_id` / `language` が一致
   - `checks` に V0〜V6 が含まれる
+- `checks.setup_commands` が非空なら、L3 で V5 の前に実行する(`COGNATESYNC_LANG=language`、`COGNATESYNC_SOURCE_ROOT=<L1 root>`)
 - L3 で `v5_commands` を実行(`COGNATESYNC_LANG=language`)
 - L3 で GUI チェック(`v6_commands` / `v6_browser`)を実行
 
@@ -681,7 +684,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 3. **V0〜V6 を再検証**し、`verify-<lang>-predeploy.json` を保存
 4. 不合格なら `PackageBlockedError(stage="predeploy")`(終了コード 5)
 5. L3 出力先を決定(既定は `../<root.name>-<lang>-deploy`)。L1 ルートと同じならエラー
-6. 既存の L3 を削除し、L2 をコピー(除外ディレクトリ。`node-express` は `node_modules` 保持)
+6. 既存の L3 を削除し、L2 をコピー(除外ディレクトリ。`node_modules` と `.venv` はコピーしない)
 7. L3 の `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2` から `cognate:id=` 追跡注記を除去
 8. manifest を生成:
    - `manifest_id = man_<ULID26>`
@@ -1038,6 +1041,7 @@ translation:
       - "<|plamo:tag|>"
       - "<|plamo:bos|>"
 checks:
+  setup_commands: []
   v5_commands:
     - python -m pytest -q tests
   v6_commands:

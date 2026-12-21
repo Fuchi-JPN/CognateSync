@@ -21,6 +21,8 @@ translation:
     - "<|plamo:tag|>"
     - "<|plamo:bos|>"
 checks:
+  setup_commands:
+  - 'ln -sfn "$COGNATESYNC_SOURCE_ROOT/node_modules" node_modules'
   v5_commands:
   - tsc -p tsconfig.json && node --test dist/tests/*.test.js
   v6_commands:

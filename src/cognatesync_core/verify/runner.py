@@ -347,6 +347,16 @@ def check_v4(
 def check_v5(workspace: Workspace, language: str, mirror: Path) -> CheckResult:
     config = load_config(workspace)
     errors: list[str] = []
+    if config.checks.setup_commands:
+        errors += _run_commands(
+            config.checks.setup_commands,
+            mirror,
+            {
+                "COGNATESYNC_LANG": language,
+                "COGNATESYNC_SOURCE_ROOT": str(workspace.root),
+            },
+            "setup(L2)",
+        )
     errors += _run_commands(
         config.checks.v5_commands,
         workspace.root,
@@ -487,6 +497,16 @@ def check_v7(workspace: Workspace, language: str, deploy: Path) -> CheckResult:
                     errors.append(f"manifest missing check {check_id}")
         except (ValidationError, ValueError, json.JSONDecodeError) as exc:
             errors.append(f"invalid deploy manifest: {exc}")
+    if config.checks.setup_commands:
+        errors += _run_commands(
+            config.checks.setup_commands,
+            deploy,
+            {
+                "COGNATESYNC_LANG": language,
+                "COGNATESYNC_SOURCE_ROOT": str(workspace.root),
+            },
+            "setup(L3)",
+        )
     errors += _run_commands(
         config.checks.v5_commands, deploy, {"COGNATESYNC_LANG": language}, "V7(L3)"
     )

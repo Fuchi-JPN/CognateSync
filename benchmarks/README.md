@@ -64,4 +64,17 @@ deduplication. The targets are a 4x or better speedup with 8 workers, a
 successful run with transient retries, no re-translation of completed units
 after resume, and one request per duplicate text.
 
+## PR-05 dependency copy and setup hooks
+
+```sh
+python benchmarks/bench_mirror_package.py \
+  --dataset node_fixture \
+  --json-out benchmarks/results/2026-12-20/pr-05.json
+```
+
+The script uses the Node fixture with its installed `node_modules` and compares
+the old dependency-copying behavior with the new dependency-excluding copy. It
+also runs mirror generation and packaging with the fixture's setup hook. The
+target is a 50% or greater reduction in copied bytes and copy time.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

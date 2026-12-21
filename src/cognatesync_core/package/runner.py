@@ -63,25 +63,8 @@ class PackageBlockedError(Exception):
 
 def _ignore_names_for(reference_stack: str):
     excluded = set(_PACKAGE_IGNORE_NAMES)
-    if reference_stack == "node-express":
-        excluded.discard("node_modules")
 
     def ignore(directory: str, names: list[str]) -> set[str]:
-        if "node_modules" in Path(directory).parts:
-            return {
-                name
-                for name in names
-                if name
-                in {
-                    ".git",
-                    ".venv",
-                    "venv",
-                    "__pycache__",
-                    ".pytest_cache",
-                    ".ruff_cache",
-                    ".mypy_cache",
-                }
-            }
         return {name for name in names if name in excluded or name.endswith(".egg-info")}
 
     return ignore
