@@ -57,8 +57,8 @@ src/cognatesync_core/
   placeholders.py        # {name} プレースホルダ抽出
   assets/                # glossary / messages / ledger / overrides
   extract/               # registry / python_adapter / typescript_adapter /
-                         # template_html / jinja2_adapter / nunjucks_adapter /
-                         # template_select
+                         # treesitter_typescript / template_html /
+                         # jinja2_adapter / nunjucks_adapter / template_select
   audit/                 # rules / markers / runner
   rules/agents_md.py     # AGENTS.md 生成・検査
   pipeline/              # units / rematch / tree
@@ -80,7 +80,7 @@ docs/                    # 設計・報告・仕様
 
 ### 2.2 依存関係(pyproject.toml)
 
-- 実行時: `click>=8.1`、`pydantic>=2.5`、`PyYAML>=6.0`、`Jinja2>=3.1`、`fastapi>=0.115`、`uvicorn>=0.30`、`python-multipart>=0.0.9`、`mcp>=2.0`
+- 実行時: `click>=8.1`、`pydantic>=2.5`、`PyYAML>=6.0`、`Jinja2>=3.1`、`fastapi>=0.115`、`uvicorn>=0.30`、`python-multipart>=0.0.9`、`mcp>=2.0`、`pathspec>=0.12`、`tree-sitter>=0.27,<0.28`、`tree-sitter-typescript>=0.23,<0.24`
 - 開発時: `pytest>=8`、`ruff>=0.4`、`flask>=3`、`httpx>=0.27`
 - Python >= 3.12
 - コンソールスクリプト: `cognatesync`、`cognatesync-mcp`
@@ -350,17 +350,20 @@ L3(デプロイ):
   - それ以外は `<scope>/<kind>/<index>`(同一スコープ・同一 kind 内で行・列順)
 - ユニットの `text` は原文のまま(コメントはマーカー除去後)
 
-### 6.3 TypeScript / JavaScript 抽出(`extract_typescript`)
+### 6.3 TypeScript / JavaScript 抽出(tree-sitter)
 
-- 字句スキャナ(クォート・コメントを認識)
+- 既定の抽出は tree-sitter(`tree-sitter-typescript`)で行う。`.tsx` / `.jsx` は TSX 文法、それ以外のスクリプト拡張子は TypeScript 文法。レジストリ(§6.8)の `typescript` アダプターがこの振り分けを行う
+- 字句スキャナ(`extract_typescript`)は比較基準・フォールバックとして残す。ユニット構築・マーカー処理・`t()` 検出は両者で共通のため、有効なソースでは抽出結果が一致する
 - コメント: `//`、`/* */`、`/** */`(JSDoc は kind=`docstring`)
 - 技術コメントの接頭辞: `eslint`、`@ts-`、`prettier-ignore`、`ts-ignore`、`istanbul ignore`、`c8 ignore`
 - マーカー解析・skip・unit_id は Python と同様
-- 文字列: `'...'`、`"..."`、テンプレートリテラルの定数部分
-- `t()` 呼び出し: リテラル → キー、それ以外 → dynamic。`function t(` の宣言は除外
-- `t()` のキー文字列はユニット化しない
+- 文字列: `'...'`、`"..."`、テンプレートリテラルの定数部分(エスケープシーケンスは素通し、`${}` 内の文字列は対象外)
+- `t()` 呼び出し: リテラル → キー、それ以外 → dynamic。`function t(` の宣言は除外。キー文字列はユニット化しない
+- 構文エラーは黙って無視せず `unsupported`(kind=`script-parse-error`)にする
+- tree-sitter のバイトオフセットは文字オフセットに変換して行・列を計算する(ASCII ソースは高速パス)
+- ミラー適用(`apply_typescript_translations_treesitter`)は tree-sitter のバイト範囲でコメントを置換する。構文エラー時は字句スキャナ実装にフォールバックする
 - 構造パスは `<kind>/<index>`(行・列順)
-- `strip_comments(source)` はコメントを空白に置換した文字列を返す(V4 用)
+- `strip_comments(source)` はコメントを空白に置換した文字列を返す(V4 用・字句スキャナ実装)
 
 ### 6.4 テンプレート抽出(Jinja2 / Nunjucks)
 

@@ -19,7 +19,7 @@ from cognatesync_core.discovery import scan_source_files
 from cognatesync_core.mirror.source_edit import (
     apply_python_translations,
     apply_template_translations,
-    apply_typescript_translations,
+    apply_typescript_translations_treesitter,
 )
 from cognatesync_core.models import (
     Ledger,
@@ -140,7 +140,9 @@ def _generate_tree(
         path = out / rel
         source = path.read_text(encoding="utf-8")
         if path.suffix.lower() in SCRIPT_SUFFIXES:
-            updated = apply_typescript_translations(source, edits)
+            updated = apply_typescript_translations_treesitter(
+                source, edits, tsx=path.suffix.lower() in {".tsx", ".jsx"}
+            )
         else:
             updated = apply_python_translations(source, edits)
         path.write_text(updated, encoding="utf-8")

@@ -205,19 +205,19 @@ def _mask_comments(source: str, comments: list[_Comment]) -> str:
     return "".join(chars)
 
 
-def extract_typescript(
-    source: str, file: str = "<string>", i18n_function: str = "t"
+def _build_result(
+    source: str,
+    file: str,
+    i18n_function: str,
+    comments: list[_Comment],
+    strings: list[_StringLiteral],
 ) -> ExtractionResult:
-    """Extract comments, JSDoc, strings, and message key usages."""
-    result = ExtractionResult()
-    try:
-        comments, strings = _scan(source)
-    except Exception as exc:  # pragma: no cover - defensive
-        result.unsupported.append(
-            Unsupported(file=file, line=1, kind="script-lex-error", message=str(exc))
-        )
-        return result
+    """Build the extraction result from scanned comments and string literals.
 
+    Shared by the lexical scanner and the tree-sitter adapter so that both
+    produce identical units, message keys, and marker handling.
+    """
+    result = ExtractionResult()
     offsets = _line_offsets(source)
     marker_index = _MarkerIndex()
     for comment in comments:
@@ -306,6 +306,21 @@ def extract_typescript(
         for index, unit in enumerate(items):
             unit.structure_path = f"{kind}/{index}"
     return result
+
+
+def extract_typescript(
+    source: str, file: str = "<string>", i18n_function: str = "t"
+) -> ExtractionResult:
+    """Extract comments, JSDoc, strings, and message key usages (lexical)."""
+    result = ExtractionResult()
+    try:
+        comments, strings = _scan(source)
+    except Exception as exc:  # pragma: no cover - defensive
+        result.unsupported.append(
+            Unsupported(file=file, line=1, kind="script-lex-error", message=str(exc))
+        )
+        return result
+    return _build_result(source, file, i18n_function, comments, strings)
 
 
 def strip_comments(source: str) -> str:

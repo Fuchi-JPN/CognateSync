@@ -14,7 +14,10 @@ from cognatesync_core.discovery import SCRIPT_SUFFIXES, TEMPLATE_SUFFIXES
 from cognatesync_core.extract.python_adapter import extract_python
 from cognatesync_core.extract.registry import REGISTRY
 from cognatesync_core.extract.template_select import extract_template_for_stack
-from cognatesync_core.extract.typescript_adapter import extract_typescript
+from cognatesync_core.extract.treesitter_typescript import (
+    TSX_SUFFIXES,
+    extract_typescript_treesitter,
+)
 
 HANDLED_SUFFIXES = {".py"} | SCRIPT_SUFFIXES | TEMPLATE_SUFFIXES
 
@@ -47,7 +50,9 @@ def direct_extract(path: Path, rel: str, reference_stack: str, source: str):
         return extract_python(source, file=rel, i18n_function="t")
     if suffix in TEMPLATE_SUFFIXES:
         return extract_template_for_stack(source, rel, reference_stack)
-    return extract_typescript(source, file=rel, i18n_function="t")
+    return extract_typescript_treesitter(
+        source, rel, i18n_function="t", tsx=suffix in TSX_SUFFIXES
+    )
 
 
 def registry_extract(path: Path, rel: str, reference_stack: str, source: str):

@@ -104,4 +104,19 @@ adapter registry and through direct adapter calls, then compares results and
 median extraction times. The targets are identical results and a runtime
 within ±10% of the direct dispatch.
 
+## PR-08 tree-sitter adapter
+
+```sh
+python benchmarks/bench_treesitter.py \
+  --files 40 \
+  --runs 10 \
+  --json-out benchmarks/results/2026-12-20/pr-08.json
+```
+
+The script generates a small synthetic React/TSX app, extracts every component
+with the tree-sitter TSX adapter and with the existing lexical scanner, and
+compares results and median extraction times. The targets are identical
+results, no `unsupported` entries, and TSX extraction within 2x of the
+lexical scanner time.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

@@ -11,7 +11,6 @@ from cognatesync_core.extract import (
     jinja2_adapter,
     nunjucks_adapter,
     python_adapter,
-    typescript_adapter,
 )
 from cognatesync_core.extract.base import ExtractionResult
 from cognatesync_core.extract.template_html import ProtectedTemplate, TemplateSpan
@@ -19,6 +18,10 @@ from cognatesync_core.extract.template_select import (
     JINJA2_SUFFIXES,
     NUNJUCKS_SUFFIXES,
     template_engine_for,
+)
+from cognatesync_core.extract.treesitter_typescript import (
+    TSX_SUFFIXES,
+    extract_typescript_treesitter,
 )
 
 ExtractFunction = Callable[..., ExtractionResult]
@@ -104,8 +107,9 @@ def _extract_python(
 def _extract_typescript(
     source: str, file: str, *, i18n_function: str = "t"
 ) -> ExtractionResult:
-    return typescript_adapter.extract_typescript(
-        source, file=file, i18n_function=i18n_function
+    tsx = Path(file).suffix.lower() in TSX_SUFFIXES
+    return extract_typescript_treesitter(
+        source, file, i18n_function=i18n_function, tsx=tsx
     )
 
 
