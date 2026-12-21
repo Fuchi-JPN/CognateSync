@@ -91,4 +91,17 @@ mirror, and predeploy verification. The targets are JavaScript/TypeScript
 scanned in the Python-Flask stack, per-file template engine selection, and
 verification passing for both fixtures.
 
+## PR-07 adapter registry
+
+```sh
+python benchmarks/bench_extraction.py \
+  --runs 5 \
+  --json-out benchmarks/results/2026-12-20/pr-07.json
+```
+
+The script extracts every source file from the existing fixtures through the
+adapter registry and through direct adapter calls, then compares results and
+median extraction times. The targets are identical results and a runtime
+within ±10% of the direct dispatch.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.
