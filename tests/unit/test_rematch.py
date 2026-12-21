@@ -44,37 +44,39 @@ def test_new_unit_gets_id() -> None:
 def test_rerun_reuses_id_and_translation() -> None:
     first = rematch([make_unit()], Ledger(project_id=PROJECT), PROJECT)
     entry = first.assignments[0][1]
-    entry.current_translation = TranslationText(lang="ja", text="こんにちは世界")
-    entry.status = "translated"
+    entry.translations["ja"] = TranslationText(lang="ja", text="こんにちは世界")
+    entry.translation_statuses["ja"] = "translated"
     second = rematch([make_unit()], first.ledger, PROJECT)
     entry2 = second.assignments[0][1]
     assert entry2.id == entry.id
-    assert entry2.status == "translated"
-    assert entry2.current_translation is not None
-    assert entry2.current_translation.text == "こんにちは世界"
+    assert entry2.status == "new"
+    assert entry2.translations["ja"].text == "こんにちは世界"
+    assert entry2.translation_statuses["ja"] == "translated"
 
 
 def test_changed_text_marks_changed() -> None:
     first = rematch([make_unit()], Ledger(project_id=PROJECT), PROJECT)
     entry = first.assignments[0][1]
-    entry.current_translation = TranslationText(lang="ja", text="旧訳")
-    entry.status = "translated"
+    entry.translations["ja"] = TranslationText(lang="ja", text="旧訳")
+    entry.translation_statuses["ja"] = "translated"
     second = rematch([make_unit(text="Hello world!")], first.ledger, PROJECT)
     entry2 = second.assignments[0][1]
     assert entry2.id == entry.id
     assert entry2.status == "changed"
-    assert entry2.current_translation is None
+    assert entry2.translations == {}
+    assert entry2.translation_statuses == {}
 
 
 def test_file_move_reuses_id_by_structure_and_hash() -> None:
     first = rematch([make_unit()], Ledger(project_id=PROJECT), PROJECT)
     entry = first.assignments[0][1]
-    entry.current_translation = TranslationText(lang="ja", text="訳")
-    entry.status = "translated"
+    entry.translations["ja"] = TranslationText(lang="ja", text="訳")
+    entry.translation_statuses["ja"] = "translated"
     second = rematch([make_unit(file="app/b.py")], first.ledger, PROJECT)
     entry2 = second.assignments[0][1]
     assert entry2.id == entry.id
     assert entry2.path == "app/b.py"
+    assert entry2.translations["ja"].text == "訳"
 
 
 def test_deleted_unit_marked_deleted() -> None:
@@ -104,8 +106,8 @@ def test_message_key_match() -> None:
     )
     first = rematch([message_unit], Ledger(project_id=PROJECT), PROJECT)
     entry = first.assignments[0][1]
-    entry.current_translation = TranslationText(lang="ja", text="タイトル")
-    entry.status = "translated"
+    entry.translations["ja"] = TranslationText(lang="ja", text="タイトル")
+    entry.translation_statuses["ja"] = "translated"
     second = rematch([message_unit], first.ledger, PROJECT)
     assert second.assignments[0][1].id == entry.id
 
@@ -113,8 +115,8 @@ def test_message_key_match() -> None:
 def test_explicit_id_match() -> None:
     first = rematch([make_unit()], Ledger(project_id=PROJECT), PROJECT)
     entry = first.assignments[0][1]
-    entry.current_translation = TranslationText(lang="ja", text="旧訳")
-    entry.status = "translated"
+    entry.translations["ja"] = TranslationText(lang="ja", text="旧訳")
+    entry.translation_statuses["ja"] = "translated"
     explicit = make_unit(
         text="Different text",
         structure_path="module/comment/7",
@@ -124,6 +126,7 @@ def test_explicit_id_match() -> None:
     entry2 = second.assignments[0][1]
     assert entry2.id == entry.id
     assert entry2.status == "changed"
+    assert entry2.translations == {}
 
 
 def test_matched_entry_is_removed_from_source_kind_index() -> None:

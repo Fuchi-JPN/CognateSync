@@ -127,8 +127,8 @@ def test_v1_fails_when_translation_missing(mirrored) -> None:
     ledger = load_ledger(workspace)
     for entry in ledger.units:
         if entry.kind == "comment":
-            entry.current_translation = None
-            entry.status = "new"
+            entry.translations.pop("ja", None)
+            entry.translation_statuses.pop("ja", None)
             break
     write_ledger(workspace, ledger)
     report = run_verify(workspace, "ja", mirror_path=mirror, suite="predeploy")
@@ -141,8 +141,8 @@ def test_v2_fails_on_placeholder_change(mirrored) -> None:
     ledger = load_ledger(workspace)
     for entry in ledger.units:
         if entry.kind == "message" and entry.message_key == "inventory.delete_confirm":
-            assert entry.current_translation is not None
-            entry.current_translation.text = "選択した件の備品を削除します。"
+            assert "ja" in entry.translations
+            entry.translations["ja"].text = "選択した件の備品を削除します。"
             break
     write_ledger(workspace, ledger)
     report = run_verify(workspace, "ja", mirror_path=mirror, suite="predeploy")
@@ -155,8 +155,8 @@ def test_v3_fails_on_glossary_violation(mirrored) -> None:
     ledger = load_ledger(workspace)
     for entry in ledger.units:
         if entry.kind == "message" and entry.message_key == "inventory.title":
-            assert entry.current_translation is not None
-            entry.current_translation.text = "機器一覧"
+            assert "ja" in entry.translations
+            entry.translations["ja"].text = "機器一覧"
             break
     write_ledger(workspace, ledger)
     report = run_verify(workspace, "ja", mirror_path=mirror, suite="predeploy")

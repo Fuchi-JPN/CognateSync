@@ -44,7 +44,10 @@ def test_mirror_generates_translated_tree(
 
     ledger = load_ledger(workspace)
     assert ledger.units
-    assert all(unit.status in ("translated", "approved") for unit in ledger.units)
+    assert all(
+        unit.translation_statuses.get("ja") in ("translated", "approved")
+        for unit in ledger.units
+    )
 
 
 def test_mirror_reuses_translations_on_rerun(
@@ -86,9 +89,8 @@ def test_override_applied(sample_workspace: Path, fake_engine, tmp_path: Path) -
     assert result.overridden == 1
     assert len(fake_engine.calls) == calls_before
     updated = next(u for u in load_ledger(workspace).units if u.id == unit.id)
-    assert updated.current_translation is not None
-    assert updated.current_translation.text == "備品在庫一覧"
-    assert updated.status == "approved"
+    assert updated.translations["ja"].text == "備品在庫一覧"
+    assert updated.translation_statuses["ja"] == "approved"
     assert "備品在庫一覧" in (out / "locales" / "ja.json").read_text(encoding="utf-8")
 
 
@@ -220,8 +222,7 @@ def test_mirror_checkpoints_and_resumes(
     completed = {
         unit.id
         for unit in ledger.units
-        if unit.current_translation is not None
-        and unit.current_translation.lang == "ja"
+        if "ja" in unit.translations
     }
     assert len(completed) >= 2
 

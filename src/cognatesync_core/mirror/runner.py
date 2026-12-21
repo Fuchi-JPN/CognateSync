@@ -243,25 +243,33 @@ def run_mirror(
         if entry.id in overrides:
             override_text = overrides[entry.id]
             validate_translation(unit.text, override_text)
-            entry.current_translation = TranslationText(lang=language, text=override_text)
-            entry.status = "approved"
-            entry.origin = TranslationOrigin(engine="override", cache="hit")
+            entry.translations[language] = TranslationText(
+                lang=language, text=override_text
+            )
+            entry.translation_statuses[language] = "approved"
+            entry.origins[language] = TranslationOrigin(
+                engine="override", cache="hit"
+            )
             translations_by_entry[entry.id] = override_text
             overridden += 1
         elif unit.kind == "message" and unit.message_key in approved_messages:
             approved_text = approved_messages[unit.message_key]
             validate_translation(unit.text, approved_text)
-            entry.current_translation = TranslationText(lang=language, text=approved_text)
-            entry.status = "approved"
-            entry.origin = TranslationOrigin(engine="message-catalog", cache="hit")
+            entry.translations[language] = TranslationText(
+                lang=language, text=approved_text
+            )
+            entry.translation_statuses[language] = "approved"
+            entry.origins[language] = TranslationOrigin(
+                engine="message-catalog", cache="hit"
+            )
             translations_by_entry[entry.id] = approved_text
             catalog_approved += 1
         elif (
-            entry.current_translation is not None
-            and entry.current_translation.lang == language
-            and entry.current_translation.text
+            (existing := entry.translations.get(language)) is not None
+            and existing.lang == language
+            and existing.text
         ):
-            translations_by_entry[entry.id] = entry.current_translation.text
+            translations_by_entry[entry.id] = existing.text
             reused += 1
         else:
             key = (unit.text, unit.kind)
@@ -309,11 +317,11 @@ def run_mirror(
                         validate_translation(unit.text, response.text)
                     primary_entry = group.primary[1]
                     for _unit, entry in group.members:
-                        entry.current_translation = TranslationText(
+                        entry.translations[language] = TranslationText(
                             lang=language, text=response.text
                         )
-                        entry.status = "translated"
-                        entry.origin = TranslationOrigin(
+                        entry.translation_statuses[language] = "translated"
+                        entry.origins[language] = TranslationOrigin(
                             model=response.model,
                             engine=config.translation.engine,
                             config_hash=engine_hash,

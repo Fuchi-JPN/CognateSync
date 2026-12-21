@@ -40,6 +40,10 @@ class Workspace:
         return self.units_dir / "ledger.yaml"
 
     @property
+    def ledger_backup_path(self) -> Path:
+        return self.units_dir / "ledger.v1.bak.yaml"
+
+    @property
     def reports_dir(self) -> Path:
         return self.cognatesync_dir / "reports"
 

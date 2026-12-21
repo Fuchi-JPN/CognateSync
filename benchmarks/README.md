@@ -131,4 +131,16 @@ The script builds a single-HTML five-card-draw poker game with inline
 `inline-script` unsupported entries, audit and mirror success, a passing V4,
 and translated UI strings in the mirror HTML.
 
+## PR-10 per-language ledger
+
+```sh
+python benchmarks/bench_multilang.py \
+  --json-out benchmarks/results/2026-12-20/pr-10.json
+```
+
+The script mirrors the sample workspace into `ja` and then `fr` with a fake
+engine, checking that the `ja` translations survive the `fr` run and that V1,
+V2, and V3 pass for both languages. The targets are simultaneous retention of
+both languages, passing V1 for both, and no translation overwrite.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

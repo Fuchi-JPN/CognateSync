@@ -132,9 +132,10 @@ def check_v1(
         if entry.status == "review-required":
             errors.append(f"review-required unit: {entry.id} ({unit.file}:{unit.line})")
             continue
-        translation = entry.current_translation
+        translation = entry.translations.get(language)
+        status = entry.translation_statuses.get(language)
         if (
-            entry.status not in ("translated", "approved")
+            status not in ("translated", "approved")
             or translation is None
             or translation.lang != language
             or not translation.text.strip()
@@ -169,7 +170,7 @@ def check_v2(
     errors: list[str] = []
     assignments = context.assignments
     for unit, entry in assignments:
-        translation = entry.current_translation
+        translation = entry.translations.get(language)
         if translation is None or translation.lang != language:
             continue
         source_tokens = protected_tokens(unit.text)
@@ -196,7 +197,7 @@ def check_v3(
     pairs = oriented_glossary(glossary, config.source_lang, language)
     assignments = context.assignments
     for unit, entry in assignments:
-        translation = entry.current_translation
+        translation = entry.translations.get(language)
         if translation is None or translation.lang != language:
             continue
         for pair in pairs:
@@ -548,6 +549,8 @@ def check_v8(workspace: Workspace, language: str) -> CheckResult:
         errors.append("manifest project_id mismatch")
     if manifest.language != language:
         errors.append("manifest language mismatch")
+    if manifest.target_languages and language not in manifest.target_languages:
+        errors.append("manifest target_languages does not include the language")
     if manifest.source_hash != source_tree_hash(workspace, config.scan):
         errors.append("manifest source_hash does not match the current L1 tree")
     if manifest.glossary_hash != glossary_hash(glossary):

@@ -5,20 +5,21 @@
 <table>
   <tr><th>ID</th><th>種別</th><th>パス</th><th>状態</th><th>原文ハッシュ</th><th>訳文 / 確認・override</th></tr>
   {% for unit in units %}
+  {% set translation = unit.translations.get(target_language) %}
   <tr>
     <td><code>{{ unit.id }}</code></td>
     <td>{{ unit.kind }}</td>
     <td>{{ unit.path }}{% if unit.structure_path %} <span class="muted">({{ unit.structure_path }})</span>{% endif %}</td>
-    <td><span class="badge">{{ unit.status }}</span></td>
+    <td><span class="badge">{{ unit.translation_statuses.get(target_language, unit.status) }}</span></td>
     <td><code>{{ unit.source_hash[:18] }}…</code></td>
     <td>
-      {% if unit.current_translation %}{{ unit.current_translation.text }}{% else %}<span class="muted">-</span>{% endif %}
+      {% if translation %}{{ translation.text }}{% else %}<span class="muted">-</span>{% endif %}
       <form method="post" action="/web/units/{{ unit.id }}/override" style="margin-top:6px">
-        <textarea name="text" rows="2" cols="32">{{ unit.current_translation.text if unit.current_translation else "" }}</textarea>
+        <textarea name="text" rows="2" cols="32">{{ translation.text if translation else "" }}</textarea>
         <input type="hidden" name="language" value="{{ target_language }}">
         <button type="submit">override 保存</button>
       </form>
-      {% if unit.current_translation %}
+      {% if translation %}
       <form method="post" action="/web/units/{{ unit.id }}/approve" class="inline">
         <input type="hidden" name="language" value="{{ target_language }}">
         <button type="submit">承認</button>

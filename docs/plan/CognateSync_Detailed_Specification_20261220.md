@@ -247,7 +247,7 @@ Hashes:
 
 ### 5.5 Ledger (`units/ledger.yaml`)
 
-`Ledger`: `schema_version`, `project_id`, `units: list[LedgerUnit]`. Duplicate unit ids are forbidden.
+`Ledger`: `schema_version` (v2), `project_id`, `units: list[LedgerUnit]`. Duplicate unit ids are forbidden.
 
 `LedgerUnit`:
 - `id`: `cs_<ULID26>` (required)
@@ -256,11 +256,14 @@ Hashes:
 - `structure_path`: str | null (structure path)
 - `message_key`: str | null (message units only)
 - `source_hash`: SHA-256 of the source text (`sha256:<hex>`)
-- `status`: `new` / `translated` / `approved` / `changed` / `review-required` / `deleted` (default `new`)
-- `current_translation`: `{lang, text}` | null
-- `origin`: `{model, engine, config_hash, cache}` | null (`cache` is `hit` / `miss`)
+- `status`: source status `new` / `changed` / `review-required` / `deleted` (default `new`)
+- `translations`: `dict[lang, {lang, text}]` (per-language translations)
+- `translation_statuses`: `dict[lang, status]` (`translated` / `approved`)
+- `origins`: `dict[lang, {model, engine, config_hash, cache}]` (`cache` is `hit` / `miss`)
 
-`ledger_hash` is the SHA-256 of the canonical JSON.
+Multiple target languages are retained simultaneously. `ledger_hash` is the SHA-256 of the canonical JSON.
+
+v1 ledgers are auto-migrated to v2 on load (`current_translation` and the unit-level `status`/`origin` are mapped into that language's `translations`/`translation_statuses`/`origins`). Persisting the migration is done with `cognatesync ledger migrate`, which writes `.cognatesync/units/ledger.v1.bak.yaml` before rewriting (restore that backup over `ledger.yaml` to roll back).
 
 ### 5.6 Overrides (`overrides/<lang>.yaml`)
 
@@ -277,6 +280,7 @@ Hashes:
 - `source_commit`: str | null (git HEAD; null if not a git repository)
 - `source_hash`: source tree hash (`sha256:<hex>`)
 - `language`: target language
+- `target_languages`: configured target language list
 - `glossary_hash`: glossary hash
 - `translation_memory_version`: ledger hash
 - `translation_engine`: `{name, version, configuration_hash}`
@@ -427,8 +431,8 @@ No match:
 - ID is `new_id("translation_unit")`
 
 On match:
-- `source_hash` changed: if status is not `new`, set `changed`, and clear `current_translation`
-- Same: if `deleted`, then `translated` when a translation exists, otherwise `new`; `new`/`changed` become `translated` when a translation exists
+- `source_hash` changed: set `changed` when translations exist or status is not `new`, and clear `translations` / `translation_statuses` / `origins` for all languages
+- Same: `deleted` / `changed` return to `new`
 - Update `kind`, `path`, `structure_path`, `message_key`, `source_hash`
 
 Finally, existing entries that did not match are set to `deleted` (those already `deleted` stay as they are). The ledger is sorted by ID.
@@ -567,11 +571,11 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 4. Read overrides (`overrides/<lang>.yaml`) and the target-language catalog
 5. Build a dictionary of messages with `status == approved` from the target-language catalog
 6. For each unit, determine the translation in the following priority:
-   1. **Override** (unit ID match) — protected token validation, status=`approved`, origin=`override`/`hit`, `overridden++`
-   2. **Approved message catalog** (message unit and approved) — protected token validation, status=`approved`, origin=`message-catalog`/`hit`, `catalog_approved++`
-   3. **Existing translation** (translation in the same language in the ledger) — reuse, `reused++`
-   4. **Engine translation** — translate each distinct `(text, kind)` once and fan out; protected token validation, status=`translated`, origin=`engine`, `translated++`, with duplicates counted in `deduplicated++`
-   - Units with status `review-required` are skipped and `review_required++`
+   1. **Override** (unit ID match) — protected token validation, per-language status=`approved`, origin=`override`/`hit`, `overridden++`
+   2. **Approved message catalog** (message unit and approved) — protected token validation, per-language status=`approved`, origin=`message-catalog`/`hit`, `catalog_approved++`
+   3. **Existing translation** (the language's `translations[lang]` in the ledger) — reuse, `reused++`
+   4. **Engine translation** — translate each distinct `(text, kind)` once and fan out; protected token validation, per-language status=`translated`, origin=`engine`, `translated++`, with duplicates counted in `deduplicated++`
+   - Units with source status `review-required` are skipped and `review_required++`
 7. Save the ledger (atomic write; periodic saves every `checkpoint_every` completed units)
 8. Write out the target-language catalog (in the key order of the source catalog, only entries that have translations; status is approved if approved, otherwise draft)
 9. Generate the L2 tree:
@@ -625,8 +629,8 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 ### V1: Translation coverage (`translation coverage`)
 
 - Fast audit (`fast=True`) has no violations / unsupported
-- For all units, status is `translated` or `approved`, and the translation in the target language is non-empty
-- `review-required` fails
+- For all units, the target language's `translation_statuses[lang]` is `translated` or `approved`, and that language's translation exists and is non-empty
+- Source status `review-required` fails
 - All keys in the source catalog have non-empty translations in the target catalog
 - Extra keys in the target catalog fail
 
@@ -834,6 +838,7 @@ Required 11 headings:
 | `rules` | `--out`, `--stdout`, `--check`, `--json` | Generate, display, and check AGENTS.md |
 | `audit` | `--json`, `--fast` | Audit. `--fast` skips the AGENTS.md check |
 | `gate` | `--stage precommit|full`, `--json` | Gate |
+| `ledger migrate` | `--dry-run`, `--json` | Migrate a v1 ledger to the per-language v2 schema (with backup) |
 | `glossary lookup` | query, `--json` | Term lookup (partial match on source / target / identifier, case-insensitive) |
 | `glossary add-term` | `--en`, `--ja`, `--identifier`, `--note`, `--status`, `--json` | Add a term |
 | `glossary add-message` | `--key`, `--text`, `--status`, `--json` | Add a message to the source catalog (error if the key exists) |
@@ -914,7 +919,7 @@ Structure of `make_result`:
 | GET | `/v1/project` | config, term count, message count, unit status counts, manifest |
 | GET | `/v1/assets/glossary` | Dump of the glossary |
 | GET | `/v1/assets/messages?lang=` | Dump of the message catalog (defaults to the source language) |
-| GET | `/v1/units` | List of ledger units |
+| GET | `/v1/units` | List of ledger units (including per-language translations / translation_statuses / origins) |
 | GET | `/v1/reports` | List of report file names |
 | GET | `/v1/reports/{name}` | Report JSON |
 | GET | `/v1/manifest` | Manifest JSON (404 if absent) |

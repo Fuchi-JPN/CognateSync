@@ -1,0 +1,32 @@
+{
+  "benchmark": "pr-10-per-language-ledger",
+  "dataset": "ds-08-sample-workspace-ja-fr",
+  "generated_at": "2026-12-21T19:39:12.406477+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "results": {
+    "units": 19,
+    "ja_translations": 19,
+    "fr_translations": 19,
+    "ja_before_fr": 19,
+    "ja_retained_after_fr": 19,
+    "ledger_bytes_after_ja": 9953,
+    "ledger_bytes_after_fr": 14255,
+    "v1_ja": true,
+    "v1_fr": true,
+    "v2_ja": true,
+    "v2_fr": true,
+    "v3_ja": true,
+    "v3_fr": true
+  },
+  "acceptance": {
+    "both_languages_retained": true,
+    "v1_ja": true,
+    "v1_fr": true,
+    "v2_v3_both": true,
+    "met": true
+  }
+}

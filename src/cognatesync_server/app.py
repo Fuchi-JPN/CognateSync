@@ -18,7 +18,7 @@ from cognatesync_core.assets.ledger import load_ledger_or_empty, write_ledger
 from cognatesync_core.assets.messages import load_messages
 from cognatesync_core.assets.overrides import upsert_override
 from cognatesync_core.config import load_config
-from cognatesync_core.models import Manifest, TranslationText
+from cognatesync_core.models import Manifest, TranslationOrigin, TranslationText
 from cognatesync_core.report.store import list_reports
 from cognatesync_core.workspace import Workspace
 from cognatesync_server.jobs import JOB_TYPES, JobStore, JobWorker
@@ -44,6 +44,8 @@ def _project_data(workspace: Workspace):
     status_counts: dict[str, int] = {}
     for unit in ledger.units:
         status_counts[unit.status] = status_counts.get(unit.status, 0) + 1
+        for status in unit.translation_statuses.values():
+            status_counts[status] = status_counts.get(status, 0) + 1
     manifest = None
     if workspace.manifest_path.is_file():
         try:
@@ -246,8 +248,9 @@ def create_app(
         if entry is None:
             raise HTTPException(status_code=404, detail="unit not found")
         upsert_override(workspace, config.project_id, language, unit_id, text)
-        entry.current_translation = TranslationText(lang=language, text=text)
-        entry.status = "approved"
+        entry.translations[language] = TranslationText(lang=language, text=text)
+        entry.translation_statuses[language] = "approved"
+        entry.origins[language] = TranslationOrigin(engine="override", cache="hit")
         write_ledger(workspace, ledger)
         return RedirectResponse("/web/units", status_code=303)
 
@@ -256,15 +259,19 @@ def create_app(
         form = await request.form()
         language = str(form.get("language") or "") or None
         config = load_config(workspace)
+        language = language or (config.target_langs[0] if config.target_langs else "ja")
+        if language not in config.target_langs:
+            raise HTTPException(status_code=400, detail="unknown target language")
         ledger = load_ledger_or_empty(workspace, config.project_id)
         entry = next((unit for unit in ledger.units if unit.id == unit_id), None)
         if entry is None:
             raise HTTPException(status_code=404, detail="unit not found")
-        if entry.current_translation is None:
+        translation = entry.translations.get(language)
+        if translation is None:
             raise HTTPException(status_code=400, detail="no translation to approve")
-        if language and entry.current_translation.lang != language:
+        if translation.lang != language:
             raise HTTPException(status_code=400, detail="language mismatch")
-        entry.status = "approved"
+        entry.translation_statuses[language] = "approved"
         write_ledger(workspace, ledger)
         return RedirectResponse("/web/units", status_code=303)
 

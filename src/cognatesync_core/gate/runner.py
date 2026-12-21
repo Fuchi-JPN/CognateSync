@@ -61,7 +61,6 @@ def run_gate(
                 exit_code=ExitCode.INPUT_ERROR,
                 summary={"error": "no target languages configured"},
             )
-        language = config.target_langs[0]
         audit_result = run_audit(workspace, use_cache=use_cache, cache=cache)
         if audit_result.unsupported or audit_result.violations:
             return GateOutcome(
@@ -71,49 +70,72 @@ def run_gate(
                 violations=audit_result.violations,
                 unsupported=audit_result.unsupported,
             )
-        try:
-            mirror = run_mirror(
-                workspace, language, use_cache=use_cache, cache=cache
+        language_results: dict[str, dict[str, Any]] = {}
+        checks: list[CheckResult] = []
+        all_passed = True
+        multi_language = len(config.target_langs) > 1
+        for language in config.target_langs:
+            try:
+                mirror = run_mirror(
+                    workspace, language, use_cache=use_cache, cache=cache
+                )
+            except AuditBlockedError as exc:
+                return GateOutcome(
+                    stage=stage,
+                    exit_code=exit_code_for(exc.audit),
+                    summary=exc.audit.summary(),
+                    violations=exc.audit.violations,
+                    unsupported=exc.audit.unsupported,
+                )
+            except TranslationError as exc:
+                return GateOutcome(
+                    stage=stage,
+                    exit_code=ExitCode.ENGINE_FAILURE,
+                    summary={"error": str(exc), "language": language},
+                )
+            report = run_verify(
+                workspace,
+                language,
+                mirror_path=mirror.mirror_path,
+                suite="predeploy",
+                use_cache=use_cache,
+                cache=cache,
             )
-        except AuditBlockedError as exc:
-            return GateOutcome(
-                stage=stage,
-                exit_code=exit_code_for(exc.audit),
-                summary=exc.audit.summary(),
-                violations=exc.audit.violations,
-                unsupported=exc.audit.unsupported,
+            save_report(
+                workspace,
+                f"verify-{language}-predeploy.json",
+                report.model_dump(mode="json"),
             )
-        except TranslationError as exc:
-            return GateOutcome(
-                stage=stage,
-                exit_code=ExitCode.ENGINE_FAILURE,
-                summary={"error": str(exc), "language": language},
-            )
-        report = run_verify(
-            workspace,
-            language,
-            mirror_path=mirror.mirror_path,
-            suite="predeploy",
-            use_cache=use_cache,
-            cache=cache,
-        )
-        save_report(
-            workspace,
-            f"verify-{language}-predeploy.json",
-            report.model_dump(mode="json"),
-        )
-        code = ExitCode.SUCCESS if report.passed else ExitCode.VERIFY_FAILED
-        return GateOutcome(
-            stage=stage,
-            exit_code=code,
-            summary={
-                "language": language,
+            language_results[language] = {
                 "mirror": str(mirror.mirror_path),
                 "translated": mirror.translated,
                 "reused": mirror.reused,
                 "review_required": mirror.review_required,
                 "package_eligible": report.passed,
-            },
-            checks=report.checks,
+            }
+            all_passed = all_passed and report.passed
+            checks.extend(
+                CheckResult(
+                    id=f"{language}:{check.id}" if multi_language else check.id,
+                    name=f"[{language}] {check.name}" if multi_language else check.name,
+                    passed=check.passed,
+                    details=check.details,
+                )
+                for check in report.checks
+            )
+        code = ExitCode.SUCCESS if all_passed else ExitCode.VERIFY_FAILED
+        summary: dict[str, Any] = {
+            "languages": language_results,
+            "package_eligible": all_passed,
+        }
+        if not multi_language:
+            only = language_results[config.target_langs[0]]
+            summary.update(only)
+            summary["language"] = config.target_langs[0]
+        return GateOutcome(
+            stage=stage,
+            exit_code=code,
+            summary=summary,
+            checks=checks,
         )
     raise ValueError(f"unknown gate stage: {stage!r}")
