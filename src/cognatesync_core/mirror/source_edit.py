@@ -10,6 +10,7 @@ import tokenize
 
 from cognatesync_core.extract.template_html import unprotect_template
 from cognatesync_core.extract.template_select import template_spans_for_stack
+from cognatesync_core.extract.treesitter_typescript import collect_comments
 from cognatesync_core.extract.typescript_adapter import _line_offsets, _position, _scan
 
 _STRING_PREFIX_RE = re.compile(r'^([rRbBuUfF]{0,2})("""|\'\'\'|"|\')')
@@ -85,29 +86,51 @@ def apply_python_translations(source: str, edits_in: list[tuple[str, int, int, s
     return source
 
 
-def apply_typescript_translations(source: str, edits_in: list[tuple[str, int, int, str]]) -> str:
-    """Apply (kind, line, column, translation) edits to a TypeScript/JS source file."""
+def _apply_comment_edits(
+    source: str, edits_in: list[tuple[str, int, int, str]], comments: list[tuple[int, int, str]]
+) -> str:
     offsets = _line_offsets(source)
-    comments, _ = _scan(source)
     edits: list[tuple[int, int, str]] = []
     for kind, line, column, translation in edits_in:
-        for comment in comments:
-            start_line, start_column = _position(offsets, comment.start)
+        for start, end, raw in comments:
+            start_line, start_column = _position(offsets, start)
             if start_line != line or start_column != column:
                 continue
-            if kind == "docstring" and comment.raw.startswith("/**"):
+            if kind == "docstring" and raw.startswith("/**"):
                 body_lines = translation.splitlines() or [""]
                 body = "\n".join(" * " + body_line for body_line in body_lines)
                 replacement = "/**\n" + body + "\n */"
-            elif comment.raw.startswith("//"):
+            elif raw.startswith("//"):
                 replacement = "// " + translation.replace("\n", " ")
             else:
                 replacement = "/* " + translation + " */"
-            edits.append((comment.start, comment.end, replacement))
+            edits.append((start, end, replacement))
             break
     for start, end, replacement in sorted(edits, key=lambda item: item[0], reverse=True):
         source = source[:start] + replacement + source[end:]
     return source
+
+
+def apply_typescript_translations(source: str, edits_in: list[tuple[str, int, int, str]]) -> str:
+    """Apply (kind, line, column, translation) edits to a TypeScript/JS source file (lexical)."""
+    comments, _ = _scan(source)
+    return _apply_comment_edits(
+        source, edits_in, [(comment.start, comment.end, comment.raw) for comment in comments]
+    )
+
+
+def apply_typescript_translations_treesitter(
+    source: str, edits_in: list[tuple[str, int, int, str]], *, tsx: bool = False
+) -> str:
+    """Apply edits to a TypeScript/JS source file using tree-sitter byte ranges.
+
+    Falls back to the lexical implementation when tree-sitter reports syntax
+    errors, so mirror generation never breaks on unusual sources.
+    """
+    comments = collect_comments(source, tsx=tsx)
+    if comments is None:
+        return apply_typescript_translations(source, edits_in)
+    return _apply_comment_edits(source, edits_in, comments)
 
 
 def apply_template_translations(

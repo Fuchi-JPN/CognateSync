@@ -59,8 +59,8 @@ src/cognatesync_core/
   placeholders.py        # {name} placeholder extraction
   assets/                # glossary / messages / ledger / overrides
   extract/               # registry / python_adapter / typescript_adapter /
-                         # template_html / jinja2_adapter / nunjucks_adapter /
-                         # template_select
+                         # treesitter_typescript / template_html /
+                         # jinja2_adapter / nunjucks_adapter / template_select
   audit/                 # rules / markers / runner
   rules/agents_md.py     # AGENTS.md generation and checking
   pipeline/              # units / rematch / tree
@@ -82,7 +82,7 @@ docs/                    # design, reports, specifications
 
 ### 2.2 Dependencies (pyproject.toml)
 
-- Runtime: `click>=8.1`, `pydantic>=2.5`, `PyYAML>=6.0`, `Jinja2>=3.1`, `fastapi>=0.115`, `uvicorn>=0.30`, `python-multipart>=0.0.9`, `mcp>=2.0`
+- Runtime: `click>=8.1`, `pydantic>=2.5`, `PyYAML>=6.0`, `Jinja2>=3.1`, `fastapi>=0.115`, `uvicorn>=0.30`, `python-multipart>=0.0.9`, `mcp>=2.0`, `pathspec>=0.12`, `tree-sitter>=0.27,<0.28`, `tree-sitter-typescript>=0.23,<0.24`
 - Development: `pytest>=8`, `ruff>=0.4`, `flask>=3`, `httpx>=0.27`
 - Python >= 3.12
 - Console scripts: `cognatesync`, `cognatesync-mcp`
@@ -352,17 +352,20 @@ Report files (`.cognatesync/reports/`):
   - Otherwise `<scope>/<kind>/<index>` (ordered by line and column within the same scope and kind)
 - The unit's `text` is the source text as-is (comments are after marker removal)
 
-### 6.3 TypeScript / JavaScript Extraction (`extract_typescript`)
+### 6.3 TypeScript / JavaScript Extraction (tree-sitter)
 
-- Lexical scanner (recognizes quotes and comments)
+- The default extraction uses tree-sitter (`tree-sitter-typescript`): the TSX grammar for `.tsx` / `.jsx` and the TypeScript grammar for the other script extensions. The registry's `typescript` adapter (§6.8) performs this dispatch
+- The lexical scanner (`extract_typescript`) remains as the comparison baseline and fallback. Unit construction, marker handling, and `t()` detection are shared, so both produce identical results for valid sources
 - Comments: `//`, `/* */`, `/** */` (JSDoc has kind=`docstring`)
 - Technical comment prefixes: `eslint`, `@ts-`, `prettier-ignore`, `ts-ignore`, `istanbul ignore`, `c8 ignore`
 - Marker parsing, skip, and unit_id are the same as in Python
-- Strings: `'...'`, `"..."`, and constant parts of template literals
-- `t()` calls: literal → key, otherwise → dynamic. Declarations of `function t(` are excluded
-- Key strings of `t()` are not turned into units
+- Strings: `'...'`, `"..."`, and constant parts of template literals (escape sequences pass through; strings inside `${}` are excluded)
+- `t()` calls: literal → key, otherwise → dynamic. Declarations of `function t(` are excluded. Key strings are not turned into units
+- Syntax errors are not silently ignored; they become `unsupported` (kind=`script-parse-error`)
+- tree-sitter byte offsets are converted to character offsets for line/column computation (ASCII sources take a fast path)
+- Mirror application (`apply_typescript_translations_treesitter`) replaces comments using tree-sitter byte ranges, falling back to the lexical implementation on syntax errors
 - Structure path is `<kind>/<index>` (ordered by line and column)
-- `strip_comments(source)` returns the string with comments replaced by whitespace (for V4)
+- `strip_comments(source)` returns the string with comments replaced by whitespace (for V4; lexical implementation)
 
 ### 6.4 Template Extraction (Jinja2 / Nunjucks)
 

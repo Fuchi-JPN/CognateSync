@@ -1,7 +1,7 @@
 {
   "benchmark": "pr-07-adapter-registry",
   "dataset": "existing_fixtures",
-  "generated_at": "2026-12-21T04:52:07.958846+00:00",
+  "generated_at": "2026-12-21T13:37:33.617175+00:00",
   "environment": {
     "python": "3.12.3",
     "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
@@ -11,9 +11,9 @@
     "files": 11,
     "units": 78,
     "runs": 5,
-    "registry_seconds": 0.0057,
-    "direct_seconds": 0.0054,
-    "ratio": 1.0431,
+    "registry_seconds": 0.014,
+    "direct_seconds": 0.0136,
+    "ratio": 1.0368,
     "results_match": true
   },
   "acceptance": {

@@ -1,0 +1,26 @@
+{
+  "benchmark": "pr-08-treesitter-adapter",
+  "dataset": "ds-06-react-tsx",
+  "generated_at": "2026-12-21T13:38:01.119873+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "results": {
+    "files": 40,
+    "units": 240,
+    "runs": 10,
+    "treesitter_seconds": 0.0204,
+    "lexical_seconds": 0.0116,
+    "ratio": 1.7529,
+    "unsupported": 0,
+    "results_match": true
+  },
+  "acceptance": {
+    "within_2x_of_lexical": true,
+    "no_unsupported": true,
+    "results_match": true,
+    "met": true
+  }
+}
