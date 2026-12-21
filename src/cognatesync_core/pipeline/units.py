@@ -77,8 +77,6 @@ def collect_units(
         source_files.template,
         source_files.script,
     )
-    if config.reference_stack != "node-express":
-        script_files = []
     for path in python_files:
         rel = path.relative_to(workspace.root).as_posix()
         source = path.read_text(encoding="utf-8")

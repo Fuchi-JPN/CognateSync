@@ -40,7 +40,21 @@ _PACKAGE_IGNORE_NAMES = {
     "dist",
     "build",
 }
-_TEMPLATE_SUFFIXES = {".py", ".html", ".htm", ".jinja", ".jinja2", ".j2"}
+_TEMPLATE_SUFFIXES = {
+    ".py",
+    ".html",
+    ".htm",
+    ".jinja",
+    ".jinja2",
+    ".j2",
+    ".njk",
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+}
 
 
 @dataclass

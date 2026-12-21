@@ -114,9 +114,12 @@ def apply_template_translations(
     source: str,
     translations: dict[str, str],
     reference_stack: str = "python-flask",
+    file: str | None = None,
 ) -> str:
     """Apply structure-path keyed translations to a template."""
-    protected, spans = template_spans_for_stack(source, reference_stack)
+    protected, spans = template_spans_for_stack(
+        source, reference_stack, file=file
+    )
     text = protected.transformed
     edits: list[tuple[int, int, str]] = []
     for span in spans:

@@ -148,7 +148,9 @@ def _generate_tree(
         path = out / rel
         source = path.read_text(encoding="utf-8")
         path.write_text(
-            apply_template_translations(source, mapping, config.reference_stack),
+            apply_template_translations(
+                source, mapping, config.reference_stack, file=rel
+            ),
             encoding="utf-8",
         )
 

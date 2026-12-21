@@ -142,8 +142,8 @@ L3 (deployment):
 | Kind | Extensions | Notes |
 |---|---|---|
 | Python | `.py` | Always scanned |
-| Template | `.html` `.htm` `.jinja` `.jinja2` `.j2` `.njk` | Jinja2 / Nunjucks selected by stack |
-| Script | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | Scanned only for `node-express` |
+| Template | `.html` `.htm` `.jinja` `.jinja2` `.j2` `.njk` | Selected per file by extension (`.html`/`.htm` fall back to reference_stack) |
+| Script | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | Scanned for all stacks |
 
 ---
 
@@ -318,7 +318,7 @@ Report files (`.cognatesync/reports/`):
 - Files larger than `scan.max_file_bytes` are skipped and recorded as `SkippedFile`
 - `.py` → Python
 - Template extensions → templates
-- Script extensions → scripts (used only for `node-express` during audit and collection)
+- Script extensions → scripts (audited and collected for all stacks)
 - Results are in ascending `Path`-part order
 
 ### 6.2 Python Extraction (`extract_python`)
@@ -365,6 +365,7 @@ Report files (`.cognatesync/reports/`):
 
 ### 6.4 Template Extraction (Jinja2 / Nunjucks)
 
+- The engine is selected per file by extension: `.njk` uses Nunjucks, `.jinja` / `.jinja2` / `.j2` use Jinja2, and `.html` / `.htm` fall back to `reference_stack`
 - Jinja2 replaces `{{ }}`, `{% %}`, `{# #}` with `__COGNATESYNC_JINJA_<n>__` placeholders (preserving line count)
 - Nunjucks protects `{{ }}`, `{% %}`, `{# #}` in its own way
 - The shared HTML walker (`TemplateParser`) extracts the following:
@@ -385,7 +386,7 @@ Collect the following from L1:
 
 1. Python comments and docstrings (always)
 2. Template text/attributes for which `is_natural_language(unit.text)` is true
-3. Script comments and docstrings when `node-express`
+3. Script comments and docstrings (all stacks)
 4. All messages in the source message catalog (`.cognatesync/messages/en.yaml`)
 
 Message units:
@@ -445,7 +446,7 @@ Analysis results are cached under `.cognatesync/cache/`.
 
 1. Read config / glossary / source message catalog (empty if the catalog is missing)
 2. Discover source files
-3. Extract Python, templates, and scripts (only for `node-express`)
+3. Extract Python, templates, and scripts
 4. Apply rules
 5. When `fast=False`, if AGENTS.md exists and the generated block is stale, CS-A006
 6. Sort violations by `(file, line, code)` and unsupported by `(file, line, kind)`
@@ -619,7 +620,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 
 - Python: compare the AST from `ast.parse`. Module/class/function leading docstrings are normalized to `<DOCSTRING>`
 - Templates: compare template structure events
-- Scripts (`node-express`): code matches after `strip_comments`
+- Scripts: code matches after `strip_comments`
 - Fails if a file is missing in the mirror, on parse errors, or on structural mismatch
 
 ### V5: Build and tests (`build and tests`)
@@ -709,7 +710,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 - Do not include `.cognatesync` in L3
 - `cognatesync-manifest.json` is required in L3
 - `package` does not generate L3 unless V0–V6 pass (P7 gate)
-- Tracking annotations are removed from `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2` (currently `.njk` is not a removal target)
+- Tracking annotations are removed from `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2` / `.njk` / `.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs`
 
 ---
 
@@ -992,13 +993,11 @@ Structure of `make_result`:
 - **Reference stack**: only `python-flask` and `node-express`. Other frameworks/languages are unsupported (requires adding extraction adapters)
 - **Source language**: English only. Target languages can be configured, but the reference stack's runtime catalog uses the `locales/<lang>.json` format
 - **Inline scripts**: `<script>` inside templates is unsupported (CS-A101)
-- **python-flask scripts**: `.js` / `.ts` are not scanned (client-side JS text is not translated)
 - **Template strict audit**: bare text containing two or more Latin letters is CS-A001 (intended specification). Single-character symbols are allowed
 - **Python/TS natural language judgment**: single-word strings are not detected (heuristic). Templates are detected strictly
 - **Translation engine**: OpenAI-compatible API only. Supports `plamo_chat_template` for PLaMo 3 Translate
 - **Template t() keys**: detects static keys (quoted string first argument, including with kwargs) and dynamic keys. Complex expressions in templates are out of scope
 - **V6 browser check**: only CJK presence and `expect_text`. E2E with operations must be added to `v6_commands`
-- **`.njk` tracking annotation removal**: package annotation removal targets `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2`. If `cognate:id=` is placed in `.njk`, it is detected by V7
 - **Web screen**: no authentication; cannot edit config / terms / catalogs, run spec, or cancel jobs
 - **Server**: 1 workspace, 1 worker. Jobs accumulate in the queue
 - **Human review**: translation approval is not enforced automatically (`review-required` fails V1)

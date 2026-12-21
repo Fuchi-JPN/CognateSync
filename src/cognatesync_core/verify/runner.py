@@ -239,8 +239,6 @@ def check_v4(
         source_files.template,
         source_files.script,
     )
-    if config.reference_stack != "node-express":
-        script_files = []
     for path in python_files:
         rel = path.relative_to(workspace.root).as_posix()
         target = mirror / rel
@@ -286,8 +284,8 @@ def check_v4(
                 path,
                 config,
                 "template-structure",
-                lambda source=left_source, stack=config.reference_stack: template_structure_for_stack(
-                    source, stack
+                lambda source=left_source, stack=config.reference_stack, file=rel: template_structure_for_stack(
+                    source, stack, file=file
                 ),
             )
             right = cached_structure(
@@ -296,8 +294,8 @@ def check_v4(
                 target,
                 config,
                 "template-structure",
-                lambda source=right_source, stack=config.reference_stack: template_structure_for_stack(
-                    source, stack
+                lambda source=right_source, stack=config.reference_stack, file=rel: template_structure_for_stack(
+                    source, stack, file=file
                 ),
             )
         except Exception as exc:  # noqa: BLE001 - template errors are reported

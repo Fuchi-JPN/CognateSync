@@ -7,7 +7,11 @@ from pathlib import Path
 import pytest
 
 from cognatesync_core.mirror.runner import run_mirror
-from cognatesync_core.package.runner import PackageBlockedError, run_package
+from cognatesync_core.package.runner import (
+    PackageBlockedError,
+    _strip_tracking_in_tree,
+    run_package,
+)
 from cognatesync_core.workspace import Workspace
 
 
@@ -39,3 +43,18 @@ def test_package_blocked_when_mirror_broken(
     with pytest.raises(PackageBlockedError):
         run_package(workspace, "ja", mirror_path=mirror, out_path=deploy)
     assert not deploy.exists()
+
+
+def test_strip_tracking_in_njk_and_ts(tmp_path: Path) -> None:
+    deploy = tmp_path / "deploy"
+    deploy.mkdir()
+    (deploy / "index.njk").write_text(
+        "{# cognate:id=cs_TEST #}\n<p>Hi</p>\n", encoding="utf-8"
+    )
+    (deploy / "app.ts").write_text(
+        "// cognate:id=cs_TEST\nconst x = 1;\n", encoding="utf-8"
+    )
+
+    _strip_tracking_in_tree(deploy)
+    assert "cognate:id" not in (deploy / "index.njk").read_text(encoding="utf-8")
+    assert "cognate:id" not in (deploy / "app.ts").read_text(encoding="utf-8")

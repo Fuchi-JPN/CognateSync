@@ -174,8 +174,6 @@ def run_audit(
         source_files.template,
         source_files.script,
     )
-    if config.reference_stack != "node-express":
-        script_files = []
     result = AuditResult(
         files_scanned=len(python_files) + len(template_files) + len(script_files),
         skipped_files=source_files.skipped,

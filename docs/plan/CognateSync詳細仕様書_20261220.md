@@ -140,8 +140,8 @@ L3(デプロイ):
 | 種別 | 拡張子 | 備考 |
 |---|---|---|
 | Python | `.py` | 常に走査 |
-| テンプレート | `.html` `.htm` `.jinja` `.jinja2` `.j2` `.njk` | Jinja2 / Nunjucks をスタックで選択 |
-| スクリプト | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | `node-express` のときだけ走査 |
+| テンプレート | `.html` `.htm` `.jinja` `.jinja2` `.j2` `.njk` | 拡張子でファイル単位に選択(`.html`/`.htm` は reference_stack にフォールバック) |
+| スクリプト | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | 全スタックで走査 |
 
 ---
 
@@ -316,7 +316,7 @@ L3(デプロイ):
 - `scan.max_file_bytes` を超えるファイルはスキップし、`SkippedFile` として記録する
 - `.py` → Python
 - テンプレート拡張子 → テンプレート
-- スクリプト拡張子 → スクリプト(監査・収集では `node-express` のときだけ使う)
+- スクリプト拡張子 → スクリプト(全スタックで監査・収集)
 - 結果は `Path` の部分順序で昇順
 
 ### 6.2 Python 抽出(`extract_python`)
@@ -363,6 +363,7 @@ L3(デプロイ):
 
 ### 6.4 テンプレート抽出(Jinja2 / Nunjucks)
 
+- エンジンはファイル拡張子で選択する: `.njk` は Nunjucks、`.jinja` / `.jinja2` / `.j2` は Jinja2、`.html` / `.htm` は `reference_stack` にフォールバック
 - Jinja2 は `{{ }}`、`{% %}`、`{# #}` を `__COGNATESYNC_JINJA_<n>__` プレースホルダに置換(行数を保持)
 - Nunjucks は `{{ }}`、`{% %}`、`{# #}` を独自に保護
 - 共通の HTML ウォーカー(`TemplateParser`)が以下を抽出:
@@ -383,7 +384,7 @@ L1 から以下を集める:
 
 1. Python のコメント・docstring(常に)
 2. テンプレートのテキスト/属性のうち、`is_natural_language(unit.text)` が真のもの
-3. `node-express` のときのスクリプトのコメント・docstring
+3. スクリプトのコメント・docstring(全スタック)
 4. ソースメッセージカタログ(`.cognatesync/messages/en.yaml`)の全メッセージ
 
 メッセージユニット:
@@ -443,7 +444,7 @@ L1 から以下を集める:
 
 1. config / glossary / ソースメッセージカタログを読む(カタログがなければ空)
 2. ソースファイルを探索
-3. Python・テンプレート・スクリプト(`node-express` のみ)を抽出
+3. Python・テンプレート・スクリプトを抽出
 4. ルールを適用
 5. `fast=False` のとき、AGENTS.md が存在し生成ブロックが古ければ CS-A006
 6. 違反を `(file, line, code)` 順、未対応を `(file, line, kind)` 順にソート
@@ -617,7 +618,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 
 - Python: `ast.parse` の AST を比較。モジュール/クラス/関数の先頭 docstring は `<DOCSTRING>` に正規化
 - テンプレート: テンプレート構造イベントを比較
-- スクリプト(`node-express`): `strip_comments` 後のコード一致
+- スクリプト: `strip_comments` 後のコード一致
 - ミラーにファイルがない、解析エラー、構造不一致は失敗
 
 ### V5: ビルド・テスト(`build and tests`)
@@ -707,7 +708,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - L3 には `.cognatesync` を含めない
 - L3 の `cognatesync-manifest.json` は必須
 - `package` は V0〜V6 を通らない限り L3 を生成しない(P7 ゲート)
-- 追跡注記の除去対象は `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2`(現状 `.njk` は除去対象外)
+- 追跡注記の除去対象は `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2` / `.njk` / `.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs`
 
 ---
 
@@ -990,13 +991,11 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - **参照スタック**: `python-flask` と `node-express` のみ。他のフレームワーク・言語は未対応(抽出アダプターの追加が必要)
 - **ソース言語**: 英語のみ。対象言語は設定できるが、参照スタックの実行時カタログは `locales/<lang>.json` 形式
 - **インラインスクリプト**: テンプレート内の `<script>` は未対応(CS-A101)
-- **python-flask のスクリプト**: `.js` / `.ts` は走査対象外(クライアント側 JS の文言は翻訳されない)
 - **テンプレートの strict 監査**: 2 文字以上の英字を含む bare テキストは CS-A001(意図した仕様)。1 文字記号は許容
 - **Python/TS の自然言語判定**: 1 語だけの文字列は検出しない(ヒューリスティック)。テンプレートは strict で検出
 - **翻訳エンジン**: OpenAI 互換 API のみ。PLaMo 3 Translate 向けの `plamo_chat_template` に対応
 - **テンプレートの t() キー**: 静的キー(クォート文字列の第 1 引数、kwargs 付き含む)と動的キーを検出。テンプレート内の複雑な式は対象外
 - **V6 のブラウザチェック**: CJK の存在と `expect_text` のみ。操作を伴う E2E は `v6_commands` に追加する必要がある
-- **`.njk` の追跡注記除去**: パッケージの注記除去対象は `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2`。`.njk` に `cognate:id=` を置いた場合は V7 で検出される
 - **Web 画面**: 認証なし、config / 用語 / カタログの編集・spec 実行・ジョブキャンセルは不可
 - **サーバー**: 1 ワークスペース・1 ワーカー。ジョブはキューに蓄積
 - **人間レビュー**: 翻訳の承認は自動では強制されない(`review-required` は V1 で失敗)
