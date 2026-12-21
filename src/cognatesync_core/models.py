@@ -164,6 +164,7 @@ class BrowserCheckConfig(StrictModel):
 
 
 class ChecksConfig(StrictModel):
+    setup_commands: list[str] = Field(default_factory=list)
     v5_commands: list[str] = Field(default_factory=list)
     v6_commands: list[str] = Field(default_factory=list)
     v6_browser: BrowserCheckConfig | None = None

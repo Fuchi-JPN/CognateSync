@@ -121,21 +121,21 @@ L2 (mirror):
 - Copy of L1 (excluding excluded directories) + translations applied
 - `locales/<lang>.json` (runtime catalog)
 - `.cognatesync/mirror/units.json` (snapshot of translation units)
-- For the Node.js stack, `node_modules` is bundled
+- `node_modules` and `.venv` are not bundled; if needed, provision them with `checks.setup_commands`
 
 L3 (deployment):
 - Copy of L2 (excluding excluded directories)
 - Does not include `.cognatesync`
 - Includes `cognatesync-manifest.json`
 - `cognate:id=...` tracking annotations are removed
-- For the Node.js stack, `node_modules` is bundled
+- `node_modules` and `.venv` are not bundled; if needed, provision them with `checks.setup_commands`
 
 ### 3.3 Excluded Directories
 
 - Source discovery (`discover_source_files`): `.git` and `.cognatesync` are always excluded. When `scan.use_default_excludes` is true (default), `.venv`, `venv`, `node_modules`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `dist`, `build`, `target`, `.next`, `.nuxt`, `coverage`, `vendor`, `Pods`, `.gradle`, `.tox`, `.nox`, `.eggs`, `out`, `.cache`, `.parcel-cache`, `.turbo`, `.svelte-kit`, `.angular`, `bower_components`, and `*.egg-info` are excluded
 - `scan.exclude` (gitignore-style patterns) is applied, and when `scan.respect_gitignore` is true (default), each directory's `.gitignore` is honored
 - Source tree hash: applies the always-excluded directories, default excluded directories, `scan.exclude`, and `*.egg-info`. For compatibility with existing manifests, `.gitignore` and `scan.include` are not applied
-- Mirror/package copying: the above plus `*.egg-info`. `node_modules` is retained only for `node-express`, and caches inside it are excluded
+- Mirror/package copying: the above plus `*.egg-info`. `node_modules` and `.venv` are not copied; if needed, provision dependencies with `checks.setup_commands`
 
 ### 3.4 Source File Types
 
@@ -170,6 +170,7 @@ L3 (deployment):
 | `translation.retry.max_attempts` | int | `3` | Maximum attempts including the first (≥ 1) |
 | `translation.retry.backoff_seconds` | float | `1.0` | Base seconds for exponential backoff (≥ 0) |
 | `translation.checkpoint_every` | int | `50` | Number of completed units between ledger saves (≥ 1) |
+| `checks.setup_commands` | list[str] | `[]` | Setup commands run in mirror/deploy before V5/V7 |
 | `checks.v5_commands` | list[str] | `[]` | Build and test commands |
 | `checks.v6_commands` | list[str] | `[]` | GUI test commands |
 | `checks.v6_browser` | object \| null | `null` | Real-browser check |
@@ -551,7 +552,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 7. Save the ledger (atomic write; periodic saves every `checkpoint_every` completed units)
 8. Write out the target-language catalog (in the key order of the source catalog, only entries that have translations; status is approved if approved, otherwise draft)
 9. Generate the L2 tree:
-   - Copy L1 (excluded directories. `node-express` retains `node_modules`)
+   - Copy L1 (excluded directories. `node_modules` and `.venv` are not copied)
    - Apply comments/docstrings/strings with `apply_python_translations` / `apply_typescript_translations`
    - Apply templates with `apply_template_translations`
    - Generate `locales/<lang>.json` (`{"messages": [{"key", "text"}]}`)
@@ -623,6 +624,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 
 ### V5: Build and tests (`build and tests`)
 
+- If `checks.setup_commands` is non-empty, run it in L2 before V5 (`COGNATESYNC_LANG=language`, `COGNATESYNC_SOURCE_ROOT=<L1 root>`); skip when empty
 - Run `checks.v5_commands` in L1 (`COGNATESYNC_LANG=source_lang`) and L2 (`COGNATESYNC_LANG=language`)
 - Each command runs in the shell, timeout 600 seconds, `PYTHONDONTWRITEBYTECODE=1` set by default
 - Fails if commands are not configured
@@ -649,6 +651,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 - `cognatesync-manifest.json` exists and is valid
   - `project_id` / `language` match
   - `checks` includes V0–V6
+- If `checks.setup_commands` is non-empty, run it in L3 before V5 (`COGNATESYNC_LANG=language`, `COGNATESYNC_SOURCE_ROOT=<L1 root>`)
 - Run `v5_commands` in L3 (`COGNATESYNC_LANG=language`)
 - Run GUI checks (`v6_commands` / `v6_browser`) in L3
 
@@ -683,7 +686,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 3. **Re-verify V0–V6** and save `verify-<lang>-predeploy.json`
 4. If it fails, `PackageBlockedError(stage="predeploy")` (exit code 5)
 5. Determine the L3 output destination (default `../<root.name>-<lang>-deploy`). Error if same as the L1 root
-6. Delete the existing L3 and copy L2 (excluded directories. `node-express` retains `node_modules`)
+6. Delete the existing L3 and copy L2 (excluded directories. `node_modules` and `.venv` are not copied)
 7. Remove `cognate:id=` tracking annotations from L3 `.py` / `.html` / `.htm` / `.jinja` / `.jinja2` / `.j2`
 8. Generate the manifest:
    - `manifest_id = man_<ULID26>`
@@ -1040,6 +1043,7 @@ translation:
       - "<|plamo:tag|>"
       - "<|plamo:bos|>"
 checks:
+  setup_commands: []
   v5_commands:
     - python -m pytest -q tests
   v6_commands:

@@ -1,0 +1,36 @@
+{
+  "benchmark": "pr-05-mirror-package",
+  "dataset": "node_fixture",
+  "generated_at": "2026-12-21T04:16:17.012485+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "results": {
+    "node_modules_bytes": 42197547,
+    "old_copy": {
+      "seconds": 0.171,
+      "bytes": 42250905
+    },
+    "new_copy": {
+      "seconds": 0.002,
+      "bytes": 53358
+    },
+    "mirror": {
+      "seconds": 0.03,
+      "bytes": 56995
+    },
+    "package": {
+      "seconds": 3.319,
+      "bytes": 58724,
+      "passed": true
+    }
+  },
+  "acceptance": {
+    "size_reduction": 0.9987,
+    "time_reduction": 0.9894,
+    "target": 0.5,
+    "met": true
+  }
+}
