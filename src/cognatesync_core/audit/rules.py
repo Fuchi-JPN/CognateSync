@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+from cognatesync_core.langdetect import has_non_ascii_letters
+
 _PLACEHOLDER_RE = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
 _JINJA_PLACEHOLDER_RE = re.compile(r"__COGNATESYNC_JINJA_\d+__")
 _URL_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.\-]*://")
@@ -27,11 +28,6 @@ CODE_AGENTS_MD_STALE = "CS-A006"
 CODE_UNSUPPORTED = "CS-A101"
 
 
-def contains_cjk(text: str) -> bool:
-    """Return True when the text contains Japanese/CJK characters."""
-    return bool(CJK_RE.search(text))
-
-
 def is_natural_language(text: str, *, strict: bool = False) -> bool:
     """Heuristic: does this string look like natural-language text?
 
@@ -43,7 +39,7 @@ def is_natural_language(text: str, *, strict: bool = False) -> bool:
     t = text.strip()
     if not t:
         return False
-    if contains_cjk(t):
+    if has_non_ascii_letters(t):
         return True
     if _URL_RE.match(t) or _MIME_RE.match(t) or _SQL_RE.match(t):
         return False

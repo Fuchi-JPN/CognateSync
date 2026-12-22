@@ -61,6 +61,29 @@ def test_violations_detected(sample_workspace: Path) -> None:
     assert exit_code_for(result) == ExitCode.AUDIT_VIOLATION
 
 
+def test_non_latin_comments_are_flagged(sample_workspace: Path) -> None:
+    (sample_workspace / "app" / "korean.py").write_text(
+        "# 재고 관리\n", encoding="utf-8"
+    )
+    (sample_workspace / "app" / "russian.py").write_text(
+        "# Привет мир\n", encoding="utf-8"
+    )
+    result = run_audit(Workspace(sample_workspace))
+    flagged = {violation.file for violation in result.violations}
+    assert any(path.endswith("korean.py") for path in flagged)
+    assert any(path.endswith("russian.py") for path in flagged)
+
+
+def test_accented_latin_comment_is_not_flagged(sample_workspace: Path) -> None:
+    (sample_workspace / "app" / "accent.py").write_text(
+        "# Gestion des équipements\n", encoding="utf-8"
+    )
+    result = run_audit(Workspace(sample_workspace))
+    assert not any(
+        violation.file.endswith("accent.py") for violation in result.violations
+    )
+
+
 def test_syntax_error_is_unsupported(sample_workspace: Path) -> None:
     (sample_workspace / "app" / "broken.py").write_text("def broken(:\n", encoding="utf-8")
     result = run_audit(Workspace(sample_workspace))

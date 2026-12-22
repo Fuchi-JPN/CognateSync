@@ -10,10 +10,11 @@ from typing import Any
 
 from cognatesync_core.assets.glossary import load_glossary, lookup
 from cognatesync_core.assets.messages import load_messages, write_messages
-from cognatesync_core.audit.rules import contains_cjk, is_natural_language
+from cognatesync_core.audit.rules import is_natural_language
 from cognatesync_core.audit.runner import exit_code_for, run_audit
 from cognatesync_core.config import load_config
 from cognatesync_core.ids import is_valid_message_key
+from cognatesync_core.langdetect import is_source_language_text
 from cognatesync_core.models import MessageEntry
 from cognatesync_core.placeholders import extract_placeholders
 from cognatesync_core.rules.agents_md import render_block
@@ -84,11 +85,15 @@ def classify_string(text: str, kind: str = "") -> dict[str, Any]:
     """Classify a string as translate / skip / review-required."""
     if not text.strip():
         return {"text": text, "classification": "skip", "reason": "empty string"}
-    if contains_cjk(text):
+    config = load_config(_workspace())
+    if not is_source_language_text(text, config.source_lang):
         return {
             "text": text,
             "classification": "review-required",
-            "reason": "non-English text is not expected in the English source tree",
+            "reason": (
+                f"text outside {config.source_lang} is not expected in the "
+                f"{config.source_lang} source tree"
+            ),
         }
     if is_natural_language(text):
         return {
@@ -112,8 +117,11 @@ def register_ui_string(text: str, key: str, purpose: str = "") -> dict[str, Any]
             "status": "error",
             "error": "invalid message key; use dot-separated lowercase segments",
         }
-    if contains_cjk(text):
-        return {"status": "error", "error": "source text must be English"}
+    if not is_source_language_text(text, config.source_lang):
+        return {
+            "status": "error",
+            "error": f"source text must be in {config.source_lang}",
+        }
     catalog = load_messages(workspace, config.source_lang)
     if any(message.key == key for message in catalog.messages):
         return {"status": "error", "error": f"message key already exists: {key}"}

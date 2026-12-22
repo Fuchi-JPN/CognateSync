@@ -1,4 +1,4 @@
-"""Audit runner: walk source files, extract units, and apply rules."""
+﻿"""Audit runner: walk source files, extract units, and apply rules."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from cognatesync_core.audit.rules import (
     CODE_INVALID_MARKER,
     CODE_NON_ENGLISH_TEXT,
     CODE_UNRESOLVED_KEY,
-    contains_cjk,
     is_natural_language,
 )
 from cognatesync_core.config import load_config
@@ -29,6 +28,7 @@ from cognatesync_core.discovery import (
 from cognatesync_core.discovery import SCRIPT_SUFFIXES as SCRIPT_SUFFIXES
 from cognatesync_core.discovery import TEMPLATE_SUFFIXES as TEMPLATE_SUFFIXES
 from cognatesync_core.extract.base import ExtractionResult
+from cognatesync_core.langdetect import is_source_language_text
 from cognatesync_core.models import MessageCatalog, ScanConfig, Unsupported, Violation
 from cognatesync_core.report.schemas import ExitCode
 from cognatesync_core.rules.agents_md import is_stale
@@ -72,6 +72,7 @@ def _apply_extraction(
     extraction: ExtractionResult,
     keys: set[str],
     file: str,
+    source_lang: str,
 ) -> None:
     for unit in extraction.units:
         if unit.kind in (
@@ -82,16 +83,17 @@ def _apply_extraction(
             "script-string",
             "jsx-text",
         ):
-            if contains_cjk(unit.text):
+            if not is_source_language_text(unit.text, source_lang):
                 result.violations.append(
                     Violation(
                         code=CODE_NON_ENGLISH_TEXT,
                         file=unit.file,
                         line=unit.line,
                         kind=unit.kind,
-                        message=f"non-English text in {unit.kind}",
+                        message=f"text outside {source_lang} in {unit.kind}",
                         suggestion=(
-                            "Translate the text into English in L1 or mark it with cognate:skip."
+                            f"Translate the text into {source_lang} in L1 "
+                            "or mark it with cognate:skip."
                         ),
                         unit_id=unit.unit_id,
                     )
@@ -198,7 +200,7 @@ def run_audit(
         extraction = extract_source_file(
             workspace, path, config, cache, source=source
         )
-        _apply_extraction(result, extraction, keys, rel)
+        _apply_extraction(result, extraction, keys, rel, config.source_lang)
 
     for path in template_files:
         rel = path.relative_to(workspace.root).as_posix()
@@ -212,7 +214,7 @@ def run_audit(
         extraction = extract_source_file(
             workspace, path, config, cache, source=source
         )
-        _apply_extraction(result, extraction, keys, rel)
+        _apply_extraction(result, extraction, keys, rel, config.source_lang)
 
     for path in script_files:
         rel = path.relative_to(workspace.root).as_posix()
@@ -226,7 +228,7 @@ def run_audit(
         extraction = extract_source_file(
             workspace, path, config, cache, source=source
         )
-        _apply_extraction(result, extraction, keys, rel)
+        _apply_extraction(result, extraction, keys, rel, config.source_lang)
 
     if not fast and glossary is not None and is_stale(workspace):
         result.violations.append(

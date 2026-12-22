@@ -37,6 +37,8 @@ def test_classify_string(ws: Path) -> None:
     assert tools.classify_string("Hello world")["classification"] == "translate"
     assert tools.classify_string("utf-8")["classification"] == "skip"
     assert tools.classify_string("在庫")["classification"] == "review-required"
+    assert tools.classify_string("재고 관리")["classification"] == "review-required"
+    assert tools.classify_string("Привет мир")["classification"] == "review-required"
 
 
 def test_register_ui_string(ws: Path) -> None:
@@ -47,6 +49,8 @@ def test_register_ui_string(ws: Path) -> None:
     assert duplicate["status"] == "error"
     invalid = tools.register_ui_string("Text", "Invalid Key")
     assert invalid["status"] == "error"
+    non_english = tools.register_ui_string("재고 관리", "inventory.ko")
+    assert non_english["status"] == "error"
 
 
 def test_audit_and_precommit(ws: Path) -> None:

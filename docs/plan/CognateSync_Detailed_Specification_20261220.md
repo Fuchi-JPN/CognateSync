@@ -189,6 +189,8 @@ Fields of `checks.v6_browser`:
 | `command` | str | — | Server startup command (executed by the shell) |
 | `url` | str | — | URL to check |
 | `expect_text` | list[str] | `[]` | Strings that must appear in the HTML |
+| `expect_scripts` | list[str] | `[]` | Unicode scripts (§7.4) that must appear in the HTML; empty means auto-detection from the target language |
+| `lang` | str \| null | `null` | Expected value of the `<html lang>` attribute |
 | `timeout_seconds` | float | `30.0` | Timeout for startup wait and page load |
 | `executable_path` | str \| null | `null` | Chromium executable (optional) |
 
@@ -483,7 +485,7 @@ Analysis results are cached under `.cognatesync/cache/`.
 | Code | Name | Condition |
 |---|---|---|
 | `CS-A001` | Hard-coded natural language | kind is `string` / `template-text` / `template-attribute` and the natural-language judgment is true |
-| `CS-A002` | Non-English text | kind is `comment` / `docstring` / `script-comment` / `script-docstring` / `script-string` / `jsx-text` and contains CJK |
+| `CS-A002` | Non-source-language text | kind is `comment` / `docstring` / `script-comment` / `script-docstring` / `script-string` / `jsx-text` and contains a script outside the source language profile (§7.4) |
 | `CS-A003` | Unresolved message key | static key of `t()` is not in the source catalog |
 | `CS-A004` | Invalid marker | ID of `cognate:id=` is not `cs_<ULID26>` |
 | `CS-A005` | Dynamic message key | key of `t()` is not a literal |
@@ -498,7 +500,7 @@ Analysis results are cached under `.cognatesync/cache/`.
 
 Input `text`:
 1. If empty after strip, False
-2. If it contains CJK, True
+2. If it contains non-ASCII letters (accented Latin, Han, Hangul, etc.; §7.4), True
 3. If URL (`scheme://...`), MIME (`type/subtype`), or a leading SQL keyword, False
 4. If it starts with `/`, `./`, `../`, `~/`, or `\`, False
 5. Build the string with Jinja placeholders (`__COGNATESYNC_JINJA_n__`) removed
@@ -512,7 +514,17 @@ Input `text`:
 
 SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH / PRAGMA / VACUUM / ATTACH / DETACH / BEGIN / COMMIT / ROLLBACK / SAVEPOINT / RELEASE / EXPLAIN / REINDEX / ANALYZE / VALUES / REPLACE / TRUNCATE / SET / SHOW / DESCRIBE / USE / CALL / GRANT / REVOKE.
 
-### 7.4 Markers
+### 7.4 Language Profiles (`langdetect`)
+
+- Unicode script ranges detect a character's script (Latin / Greek / Cyrillic / Armenian / Hebrew / Arabic / Devanagari / Thai / Hiragana / Katakana / Han / Hangul)
+- `LANGUAGE_PROFILES`: scripts allowed per language (ja = Hiragana, Katakana, Han, Latin; ko = Hangul, Han, Latin; fr = Latin; unknown languages default to Latin)
+- `is_source_language_text(text, lang)`: true when every letter script fits the profile (ASCII text takes a fast path)
+- `contains_target_language(text, lang)`: whether a page shows the target language. ja is signaled by Han, Hiragana, or Katakana; ko by Hangul (Han is shared by Japanese, Chinese, and Korean); Latin-script languages (fr, etc.) fall back to non-ASCII Latin letters such as accents
+- `script_present(text, script)`: for explicit expectations; unknown script names are errors
+- `has_non_ascii_letters(text)`: non-ASCII letter detection (used for the early True in `is_natural_language`)
+- When precision matters, configure `checks.v6_browser.expect_scripts` / `expect_text` / `lang` explicitly
+
+### 7.5 Markers
 
 - `cognate:skip` — do not make that unit a target of translation or audit
 - `cognate:translate` — make an ambiguous string a translation target (for unit creation judgment)
@@ -522,7 +534,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 - Invalid IDs produce `MarkerError` → CS-A004
 - In templates, use `{# ... #}` or `<!-- ... -->` comments
 
-### 7.5 AGENTS.md
+### 7.6 AGENTS.md
 
 - Start/end markers: `<!-- cognatesync:rules:start -->` / `<!-- cognatesync:rules:end -->`
 - Contents: localization rules, reference stack, glossary table (English terms and identifiers), marker explanations
@@ -656,7 +668,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 - Each command runs in the shell, timeout 600 seconds, `PYTHONDONTWRITEBYTECODE=1` set by default
 - Fails if commands are not configured
 
-### V6: Japanese GUI (`Japanese GUI`)
+### V6: Target-language GUI (`target-language GUI`)
 
 - `_gui_errors(language, mirror, config, "V6(L2)")`:
   - If `v6_commands` is present, run it (`COGNATESYNC_LANG=language`)
@@ -667,7 +679,9 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
   - Poll for up to `timeout_seconds` until the URL responds (<500)
   - Open the URL with Playwright Chromium (headless, `executable_path` optional) and wait for `networkidle`
   - Each `expect_text` string must be included in the HTML
-  - The HTML must contain Japanese (CJK)
+  - If `expect_scripts` is set, each script (§7.4) must be included in the HTML
+  - Otherwise auto-detect with `contains_target_language(html, lang)`: ja is signaled by Han, Hiragana, or Katakana; ko by Hangul; Latin-script languages (fr, etc.) by non-ASCII Latin letters
+  - If `lang` is set, the `<html lang>` attribute (`document.documentElement.lang`) must match
   - On exit, send SIGTERM to the server's process group (kill if necessary)
 
 ### V7: Deployment integrity (`deployment integrity`)
@@ -762,13 +776,13 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 
 ### 13.1 Process (`run_spec`)
 
-- Input: Japanese Markdown
-- `source_lang` is the argument `language` or `config.target_langs[0]` (default `ja`)
-- Translation direction: specification language (`ja`) → source language (`en`)
+- Input: Markdown in the specification language
+- `source_lang` (the specification language) is the argument `language` or `config.target_langs[0]` (fallback `ja`)
+- Translation direction: specification language (`source_lang`) → source language (`target_lang` = `config.source_lang`)
 - Engine: `create_engine(config.translation)` (replaceable via argument)
 - Term pairs: `oriented_glossary(glossary, source_lang, target_lang)`
 - Translation function:
-  - If the text contains no CJK, return it as-is
+  - If the text contains no characters of the specification language (§7.4), return it as-is
   - If it does, request the engine with `kind` (`document` / `message`)
   - If the set of `{name}` placeholders changes, `TranslationError`
 - Markdown conversion (`_translate_markdown`):
@@ -780,21 +794,21 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 ### 13.2 Message Extraction
 
 - Target quotes: 「」、『』、“” (backticks excluded)
-- Only those containing CJK
+- Only those containing characters of the specification language (§7.4)
 - Same text only the first time, in order of appearance
 - Registration:
   - If there is corresponding text in the existing target-language catalog, reuse its key
   - New entries are assigned in order starting from `spec.message.m001`, skipping existing keys
   - English text is translated by the engine (`kind="message"`), status=`draft`
-  - Japanese text stays as the source, status=`approved`
+  - Specification-language text stays as the source, status=`approved`
   - Placeholders are registered via `extract_placeholders`
-- `--prune`: remove `spec.message.*` entries from the en/ja catalogs that do not exist in the current specification
+- `--prune`: remove `spec.message.*` entries from the source- and specification-language catalogs that do not exist in the current specification
 
 ### 13.3 Terms (`--terms`)
 
 - YAML is a list under `terms:` or a bare list
-- Each item: `ja`, `en`, `identifier` (optional), `note` (optional)
-- Existing (en, ja) pairs are not added
+- Each item: the specification-language key (`ja`, etc.), `en` (the source-language key), `identifier` (optional), `note` (optional)
+- Existing (source-language, specification-language) pairs are not added
 - New ones are added as `Term(id=new_id("term"), status="draft")`
 
 ### 13.4 Output (`docs/instructions.en.md`)
@@ -816,8 +830,8 @@ Required 11 headings:
 - `Application structure` / `Tests` add stack-specific content:
   - `python-flask`: Flask 3 + Jinja2 3 + pytest, app/, app/templates/, tests/, `python -m pytest -q tests`
   - `node-express`: Express 5 + Nunjucks 3 + TypeScript (strict, nodenext, commonjs), src/, src/templates/, tests/, `tsc -p tsconfig.json`, `node --test`
-  - Test conventions: pass in both en/ja, compare `t("key")`, compare HTML with `markupsafe.escape`, do not depend on differences in 404 response format, Nunjucks empty-array truthiness (`items|length > 0`), `data-testid` and JSON state API
-- In `Message catalog references`, list `- \`<key>\`: <English text>`
+  - Test conventions: pass in both the source and specification languages, compare `t("key")`, compare HTML with `markupsafe.escape`, do not depend on differences in 404 response format, Nunjucks empty-array truthiness (`items|length > 0`), `data-testid` and JSON state API
+- In `Message catalog references`, list `- \`<key>\`: <source-language text>`
 
 ### 13.5 Results and Exit Codes
 
@@ -977,13 +991,13 @@ Structure of `make_result`:
 | `session_start` | `project_id?` | `project_id`, `name`, `reference_stack`, `workspace_root`, `allowed_paths`, `message_function`, `catalog_dir`, `glossary` (English terms and identifiers), `rules` (AGENTS.md block). ID mismatch → `{error}` |
 | `lookup_term` | `query`, `context?` | `query`, `matches` (English terms, identifiers, status) |
 | `classify_string` | `text`, `kind?` | `text`, `classification` (`translate` / `skip` / `review-required`), `reason` |
-| `register_ui_string` | `text`, `key`, `purpose?` | `status`, `key`, `text`, `placeholders`. Invalid key, CJK, or duplicate → `{status: error, error}` |
+| `register_ui_string` | `text`, `key`, `purpose?` | `status`, `key`, `text`, `placeholders`. Invalid key, non-source-language text, or duplicate → `{status: error, error}` |
 | `audit_working_tree` | `paths?` | `passed`, `exit_code`, `summary`, `violations`, `unsupported` |
 | `precommit_check` | `files?` | `passed`, `exit_code`, `violations`, `unsupported` (fast) |
 | `report_violations` | `unit_ids?`, `files?` | `violations` (fast, filterable) |
 
-- `classify_string`: empty → skip, CJK → review-required, natural language → translate, otherwise → skip
-- `register_ui_string`: message key format, no CJK, no duplicates. Added to the source catalog as draft
+- `classify_string`: empty → skip, text outside the source-language profile → review-required, natural language → translate, otherwise → skip
+- `register_ui_string`: message key format, source language only, no duplicates. Added to the source catalog as draft
 - `paths` / `files` arguments are currently not used for filtering (audit_working_tree / precommit_check). `report_violations` filters by unit_ids / files
 
 ---
@@ -1018,7 +1032,7 @@ Structure of `make_result`:
 ## 19. Constraints and Known Limitations
 
 - **Reference stack**: only `python-flask` and `node-express`. Other frameworks/languages are unsupported (requires adding extraction adapters)
-- **Source language**: English only. Target languages can be configured, but the reference stack's runtime catalog uses the `locales/<lang>.json` format
+- **Source language**: English by default. Audit, spec, and MCP detection use language profiles (§7.4) and support ja / ko / fr, etc. The reference stack's runtime catalog uses the `locales/<lang>.json` format
 - **Template strict audit**: bare text containing two or more Latin letters is CS-A001 (intended specification). Single-character symbols are allowed
 - **Python/TS natural language judgment**: single-word strings are not detected (heuristic). Templates are detected strictly
 - **Translation engine**: OpenAI-compatible API only. Supports `plamo_chat_template` for PLaMo 3 Translate

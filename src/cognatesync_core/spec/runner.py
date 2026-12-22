@@ -1,8 +1,8 @@
-"""Translate a Japanese specification into English implementation instructions.
+"""Translate a specification into source-language implementation instructions.
 
 M2 minimal implementation:
 - markdown structure is preserved (headings, lists, code fences)
-- quoted Japanese messages are registered in the message catalogs
+- quoted messages are registered in the message catalogs
 - optional term definitions are added to the glossary
 - the 11 required instruction headings are emitted; sections without a direct
   source mapping point to Functional requirements (full synthesis is future work)
@@ -18,9 +18,9 @@ import yaml
 
 from cognatesync_core.assets.glossary import load_glossary, write_glossary
 from cognatesync_core.assets.messages import load_messages, write_messages
-from cognatesync_core.audit.rules import contains_cjk
 from cognatesync_core.config import load_config
 from cognatesync_core.ids import new_id
+from cognatesync_core.langdetect import contains_target_language
 from cognatesync_core.models import MessageCatalog, MessageEntry, Term
 from cognatesync_core.pipeline.units import oriented_glossary
 from cognatesync_core.placeholders import extract_placeholders
@@ -43,6 +43,25 @@ _LIST_RE = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)(.*)$")
 _HEADING_RE = re.compile(r"^(#{1,6}\s+)(.*)$")
 _FENCE_RE = re.compile(r"^\s*```")
 _SCOPE_HEADING_RE = re.compile(r"^#{1,6}\s+.*(scope|non-goal|out of scope)", re.IGNORECASE)
+
+_LANGUAGE_NAMES = {
+    "en": "English",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "fr": "French",
+    "de": "German",
+    "es": "Spanish",
+    "it": "Italian",
+    "pt": "Portuguese",
+    "nl": "Dutch",
+    "zh": "Chinese",
+    "ru": "Russian",
+    "el": "Greek",
+    "th": "Thai",
+    "ar": "Arabic",
+    "he": "Hebrew",
+    "hi": "Hindi",
+}
 
 
 @dataclass
@@ -121,12 +140,16 @@ def _translate_markdown(source: str, translate) -> tuple[str, int]:
     return "\n".join(out).rstrip() + "\n", counter
 
 
-def _extract_messages(source: str) -> list[str]:
+def _extract_messages(source: str, language: str) -> list[str]:
     found: list[str] = []
     for pattern in _QUOTED_PATTERNS:
         for match in pattern.finditer(source):
             text = match.group(1).strip()
-            if text and contains_cjk(text) and text not in found:
+            if (
+                text
+                and contains_target_language(text, language)
+                and text not in found
+            ):
                 found.append(text)
     return found
 
@@ -171,10 +194,12 @@ def run_spec(
     engine: TranslationEngine | None = None,
     prune: bool = False,
 ) -> SpecResult:
-    """Translate a Japanese spec and update the message/term assets."""
+    """Translate a spec and update the message/term assets."""
     config = load_config(workspace)
     source_lang = language or (config.target_langs[0] if config.target_langs else "ja")
     target_lang = config.source_lang
+    source_name = _LANGUAGE_NAMES.get(source_lang, source_lang.upper())
+    target_name = _LANGUAGE_NAMES.get(target_lang, target_lang.upper())
     if source_lang == target_lang:
         raise ValueError("spec source and target languages must differ")
     engine = engine or create_engine(config.translation)
@@ -184,7 +209,7 @@ def run_spec(
     source_text = input_path.read_text(encoding="utf-8")
 
     def translate(text: str, kind: str) -> str:
-        if not contains_cjk(text):
+        if not contains_target_language(text, source_lang):
             return text
         response = translate_with_retry(
             engine,
@@ -222,10 +247,10 @@ def run_spec(
     messages_added = 0
     messages_out: list[dict[str, str]] = []
     counter = 1
-    for ja_text in _extract_messages(source_text):
-        key = by_target_text.get(ja_text)
+    for spec_text in _extract_messages(source_text, source_lang):
+        key = by_target_text.get(spec_text)
         if key is None:
-            en_text = translate(ja_text, "message")
+            en_text = translate(spec_text, "message")
             while f"spec.message.m{counter:03d}" in existing_keys:
                 counter += 1
             key = f"spec.message.m{counter:03d}"
@@ -241,24 +266,27 @@ def run_spec(
             target_catalog.messages.append(
                 MessageEntry(
                     key=key,
-                    text=ja_text,
-                    placeholders=extract_placeholders(ja_text),
+                    text=spec_text,
+                    placeholders=extract_placeholders(spec_text),
                     status="approved",
                 )
             )
-            by_target_text[ja_text] = key
+            by_target_text[spec_text] = key
             messages_added += 1
         else:
             en_entry = next((m for m in en_catalog.messages if m.key == key), None)
             en_text = en_entry.text if en_entry is not None else ""
-        messages_out.append({"key": key, "ja": ja_text, "en": en_text})
+        messages_out.append(
+            {"key": key, source_lang: spec_text, target_lang: en_text}
+        )
     pruned_keys: list[str] = []
     if prune:
-        current_ja = {item["ja"] for item in messages_out}
+        current_source = {item[source_lang] for item in messages_out}
         stale_keys = {
             message.key
             for message in target_catalog.messages
-            if message.key.startswith("spec.message.") and message.text not in current_ja
+            if message.key.startswith("spec.message.")
+            and message.text not in current_source
         }
         if stale_keys:
             pruned_keys = sorted(stale_keys)
@@ -275,34 +303,45 @@ def run_spec(
     terms_added = 0
     terms_out: list[dict[str, str]] = []
     if terms_path is not None:
-        existing_pairs = {(term.source.get("en"), term.target.get("ja")) for term in glossary.terms}
+        existing_pairs = {
+            (term.source.get(target_lang), term.target.get(source_lang))
+            for term in glossary.terms
+        }
         changed = False
         for item in _load_terms_file(Path(terms_path)):
-            ja = str(item.get("ja", "")).strip()
-            en = str(item.get("en", "")).strip()
-            if not ja or not en:
-                raise ValueError("terms entries require ja and en")
-            if (en, ja) in existing_pairs:
-                terms_out.append({"ja": ja, "en": en})
+            source_term = str(item.get(source_lang, "")).strip()
+            target_term = str(item.get(target_lang, "")).strip()
+            if not source_term or not target_term:
+                raise ValueError(
+                    f"terms entries require {source_lang} and {target_lang}"
+                )
+            if (target_term, source_term) in existing_pairs:
+                terms_out.append(
+                    {source_lang: source_term, target_lang: target_term}
+                )
                 continue
             glossary.terms.append(
                 Term(
                     id=new_id("term"),
-                    source={"en": en},
-                    target={"ja": ja},
+                    source={target_lang: target_term},
+                    target={source_lang: source_term},
                     identifier=item.get("identifier"),
                     status="draft",
                     note=item.get("note"),
                 )
             )
-            existing_pairs.add((en, ja))
+            existing_pairs.add((target_term, source_term))
             terms_added += 1
             changed = True
-            terms_out.append({"ja": ja, "en": en})
+            terms_out.append(
+                {source_lang: source_term, target_lang: target_term}
+            )
         if changed:
             write_glossary(workspace, glossary)
 
-    message_lines = [f"- `{item['key']}`: {item['en']}" for item in messages_out] or [
+    message_lines = [
+        f"- `{item['key']}`: {item[target_lang]}" for item in messages_out
+    ] or [
         "(No messages were extracted from the specification.)"
     ]
     if config.reference_stack == "node-express":
@@ -313,9 +352,11 @@ def run_spec(
         ]
         test_lines = [
             "- Provide tests under tests/ using node:test (TypeScript).",
-            "- Add tests/gui.test.ts that verifies the Japanese UI when COGNATESYNC_LANG=ja.",
+            "- Add tests/gui.test.ts that verifies the "
+            f"{source_name} UI when COGNATESYNC_LANG={source_lang}.",
             "- Build/test command: `tsc -p tsconfig.json && node --test dist/tests/*.test.js`.",
-            "- Tests must pass with COGNATESYNC_LANG=en and COGNATESYNC_LANG=ja.",
+            "- Tests must pass with "
+            f"COGNATESYNC_LANG={target_lang} and COGNATESYNC_LANG={source_lang}.",
             '- Compare message text via t("key"); escape it when asserting against HTML '
             "(translations may contain apostrophes or ampersands).",
             "- Nunjucks treats empty arrays as truthy; use {% if items|length > 0 %} "
@@ -331,9 +372,11 @@ def run_spec(
         ]
         test_lines = [
             "- Provide tests under tests/ using pytest.",
-            "- Add tests/test_gui.py that verifies the Japanese UI when COGNATESYNC_LANG=ja.",
+            "- Add tests/test_gui.py that verifies the "
+            f"{source_name} UI when COGNATESYNC_LANG={source_lang}.",
             "- Build/test command: `python -m pytest -q tests`.",
-            "- Tests must pass with COGNATESYNC_LANG=en and COGNATESYNC_LANG=ja.",
+            "- Tests must pass with "
+            f"COGNATESYNC_LANG={target_lang} and COGNATESYNC_LANG={source_lang}.",
             '- Compare message text via t("key"); when asserting against HTML, escape it '
             "with markupsafe.escape (translations may contain apostrophes or ampersands).",
             "- Do not depend on whether error responses are plain text or rendered templates.",
@@ -341,7 +384,7 @@ def run_spec(
             "state endpoint for games/automation.",
         ]
     lines = [
-        "# Implementation Instructions (English)",
+        f"# Implementation Instructions ({target_name})",
         "",
         f"Generated by CognateSync from `{input_path.name}`. "
         f"Reference stack: `{config.reference_stack}`.",
@@ -371,11 +414,11 @@ def run_spec(
         "",
         "## Localization architecture",
         "",
-        "- Work only in the English source tree (L1).",
+        f"- Work only in the {target_name} source tree (L1).",
         '- Use the message catalog and t("key") for every user-visible message.',
         "- Never hard-code user-facing text.",
         "- Do not translate identifiers, paths, URLs, SQL, or protocol values.",
-        "- Comments and docstrings must be in English.",
+        f"- Comments and docstrings must be in {target_name}.",
         "",
         "## Message catalog references",
         "",
@@ -383,7 +426,7 @@ def run_spec(
         "",
         "## Comment and docstring rules",
         "",
-        "- Write all comments and docstrings in English.",
+        f"- Write all comments and docstrings in {target_name}.",
         "- Keep identifiers consistent with the glossary.",
         "",
         "## Validation and error handling",
