@@ -1,4 +1,4 @@
-"""Per-file extraction and structure caching for analysis runs."""
+﻿"""Per-file extraction and structure caching for analysis runs."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from cognatesync_core.extract.registry import REGISTRY
 from cognatesync_core.models import Config, Ledger
 from cognatesync_core.workspace import Workspace
 
-CACHE_VERSION = f"{__version__}:analysis-2"
+CACHE_VERSION = f"{__version__}:analysis-3"
 
 
 def text_content_hash(text: str) -> str:

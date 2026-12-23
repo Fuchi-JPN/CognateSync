@@ -32,10 +32,8 @@ from cognatesync_core.langdetect import (
 from cognatesync_core.mirror.runner import default_deploy_path, default_mirror_path
 from cognatesync_core.models import CheckResult, Manifest, VerifyReport
 from cognatesync_core.pipeline.tree import source_tree_hash
-from cognatesync_core.pipeline.units import (
-    oriented_glossary,
-    protected_tokens,
-)
+from cognatesync_core.pipeline.units import oriented_glossary
+from cognatesync_core.translate.context import protected_tokens
 from cognatesync_core.translate.engine import translation_config_hash
 from cognatesync_core.verify.context import AnalysisContext
 from cognatesync_core.workspace import Workspace

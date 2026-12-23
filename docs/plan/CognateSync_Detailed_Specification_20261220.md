@@ -171,6 +171,12 @@ L3 (deployment):
 | `translation.retry.max_attempts` | int | `3` | Maximum attempts including the first (≥ 1) |
 | `translation.retry.backoff_seconds` | float | `1.0` | Base seconds for exponential backoff (≥ 0) |
 | `translation.checkpoint_every` | int | `50` | Number of completed units between ledger saves (≥ 1) |
+| `translation.context_lines` | int | `2` | Source lines before and after a unit sent as surrounding context (≥ 0; 0 disables) |
+| `translation.context_max_chars` | int | `400` | Maximum characters of surrounding context (≥ 0; 0 means no limit) |
+| `translation.prompt_profile` | str | `default` | Prompt profile (`default` / `comment` / `ui` / `document`) |
+| `translation.split_threshold` | int | `2000` | Long-text split threshold in characters (≥ 1; longer units are split) |
+| `translation.tm_enabled` | bool | `true` | Enable the translation memory |
+| `translation.tm_min_chars` | int | `40` | Minimum stripped source length eligible for the translation memory (≥ 0) |
 | `checks.setup_commands` | list[str] | `[]` | Setup commands run in mirror/deploy before V5/V7 |
 | `checks.v5_commands` | list[str] | `[]` | Build and test commands |
 | `checks.v6_commands` | list[str] | `[]` | GUI test commands |
@@ -202,7 +208,7 @@ Keys used in `translation.params`:
 Hashes:
 - `config_hash(config) = sha256(canonical_json(config.model_dump(mode="json")))`
 - `canonical_json`: `json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))`
-- `translation_config_hash` covers only `engine`, `endpoint`, `model`, `api_key_env`, and `params`; execution settings (`concurrency`, `retry`, `checkpoint_every`) are excluded
+- `translation_config_hash` covers only `engine`, `endpoint`, `model`, `api_key_env`, `params`, and `prompt_profile`; execution settings (`concurrency`, `retry`, `checkpoint_every`) are excluded
 
 ---
 
@@ -258,10 +264,13 @@ Hashes:
 - `structure_path`: str | null (structure path)
 - `message_key`: str | null (message units only)
 - `source_hash`: SHA-256 of the source text (`sha256:<hex>`)
+- `source_text`: str (original source text; default `""`; recorded for translation memory and context)
 - `status`: source status `new` / `changed` / `review-required` / `deleted` (default `new`)
 - `translations`: `dict[lang, {lang, text}]` (per-language translations)
 - `translation_statuses`: `dict[lang, status]` (`translated` / `approved`)
-- `origins`: `dict[lang, {model, engine, config_hash, cache}]` (`cache` is `hit` / `miss`)
+- `origins`: `dict[lang, {model, engine, config_hash, cache, tm_hash, tm_source}]` (`cache` is `hit` / `miss`)
+  - `tm_hash`: translation memory key recorded when the translation was produced; the TM index is keyed by this stored value so configuration changes invalidate entries
+  - `tm_source`: source text associated with the TM entry (or that produced the hit); null when the translation is not TM-eligible
 
 Multiple target languages are retained simultaneously. `ledger_hash` is the SHA-256 of the canonical JSON.
 
@@ -413,10 +422,16 @@ Protected tokens (`protected_tokens`):
 - `__COGNATESYNC_JINJA_<n>__`
 - Backtick code spans `` `...` ``
 - A `Counter` including occurrence counts
+- Long-text splitting (`split_text`) never cuts inside a protected token span
 
 Term pairs (`oriented_glossary`):
 - If both `term.source` and `term.target` have the language, return pairs in that direction
 - Reverse-direction definitions are also available
+
+Context captured on each Python/script/template unit:
+- `symbol`: nearest enclosing symbol name above the unit (`symbol_for`: `def` / `class` / `function` / `const` / `let` / `var` / arrow)
+- `surrounding`: up to `translation.context_lines` lines before and after the unit, truncated to `translation.context_max_chars`
+- `build_context(file, symbol, surrounding, base_context)` composes `file:`, `symbol:`, and `surrounding:` blocks; the optional `translation.params.context` is prepended
 
 ### 6.6 Rematching (`rematch`)
 
@@ -551,17 +566,21 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 - If `endpoint` does not end with `/chat/completions`, append it
 - Request:
   - `model`: `translation.model`
-  - `messages`: `[{"role": "user", "content": text}]`
+  - `messages`:
+    - `plain` mode: a `system` message with the prompt-profile instruction (plus the request context, if present) followed by a `user` message with the text
+    - `plamo_chat_template` mode: a `user` message with the text only
   - `temperature`: `params.temperature` (default 0)
   - `max_tokens`: `params.max_tokens` (default 1024)
   - `stop`: `params.stop` (if present)
-  - `chat_template_kwargs` (when `mode == "plamo_chat_template"`): `target_lang`, `source_lang`, `context` (if the request has context), `glossary` (if present), `form` (if present)
+  - `chat_template_kwargs` (when `mode == "plamo_chat_template"`): `target_lang`, `source_lang`, `context` (if the request has context), `glossary` (if present), `form` (if present), `symbol` (if present), `file` (if present)
+- Prompt profiles (`translation.prompt_profile`): `default`, `comment`, `ui`, `document`; `prompt_instruction(profile, target_lang)` selects the instruction line
+- Long text: when `split_threshold > 0` and `len(text) > split_threshold`, `translate` splits the text with `split_text` (paragraph → line → sentence → hard cut, never splitting a protected token), translates each chunk and reassembles the result with `join_chunks`
 - API key: the environment variable named by `api_key_env`. Error if not set
 - HTTP header: `Authorization: Bearer <key>` (if a key exists)
 - Timeout: `params.timeout` (default 600 seconds)
 - When `finish_reason == "length"`, retry once with `max_tokens` doubled
 - `finish_reason != "stop"` is an error
-- `config_hash()` is `translation_config_hash(config)` (SHA-256 of canonical JSON; `concurrency`, `retry`, and `checkpoint_every` are excluded)
+- `config_hash()` is `translation_config_hash(config)` (SHA-256 of canonical JSON; `concurrency`, `retry`, and `checkpoint_every` are excluded; `prompt_profile` is included)
 - Exceptions are `TranslationError` (exit code 6 in the CLI)
 - `TranslationError.retryable` is true for HTTP 429/5xx and network errors, and false for other 4xx responses and invalid responses
 - `translate_with_retry(engine, request, retry)` retries `retryable=True` errors with `backoff_seconds * 2^attempt`; used by mirror and spec
@@ -586,7 +605,8 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
    1. **Override** (unit ID match) — protected token validation, per-language status=`approved`, origin=`override`/`hit`, `overridden++`
    2. **Approved message catalog** (message unit and approved) — protected token validation, per-language status=`approved`, origin=`message-catalog`/`hit`, `catalog_approved++`
    3. **Existing translation** (the language's `translations[lang]` in the ledger) — reuse, `reused++`
-   4. **Engine translation** — translate each distinct `(text, kind)` once and fan out; protected token validation, per-language status=`translated`, origin=`engine`, `translated++`, with duplicates counted in `deduplicated++`
+   4. **Translation memory** (when `tm_enabled`) — look up the current TM key in the index built from ledger origins' recorded `tm_hash`; on a hit, protected token validation, per-language status=`translated`, origin engine=`translation-memory`/`cache="hit"` with `tm_hash`/`tm_source`, `tm_hits++`
+   5. **Engine translation** — translate each distinct `(text, kind)` once and fan out; protected token validation, per-language status=`translated`, origin=`engine`, `translated++`, with duplicates counted in `deduplicated++`. The request carries `file`, `symbol`, `context` (built by `build_context`), and `prompt_profile`; the engine's `split_threshold` is set from `translation.split_threshold`
    - Units with source status `review-required` are skipped and `review_required++`
 7. Save the ledger (atomic write; periodic saves every `checkpoint_every` completed units)
 8. Write out the target-language catalog (in the key order of the source catalog, only entries that have translations; status is approved if approved, otherwise draft)
@@ -596,7 +616,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
    - Apply templates (including inline `<script>` comments/strings) with `apply_template_translations`
    - Generate `locales/<lang>.json` (`{"messages": [{"key", "text"}]}`)
    - Generate `.cognatesync/mirror/units.json` (snapshot of the ledger)
-10. Result: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved, deduplicated)`
+10. Result: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved, deduplicated, tm_hits)`
 
 ### 9.3 Protected Token Validation
 
@@ -622,6 +642,15 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 - Save the ledger atomically every `translation.checkpoint_every` completed units. On failure, save completed translations and re-raise the exception. A rerun reuses the saved translations.
 - `write_ledger` writes a temporary file and uses `os.replace`.
 - `MirrorResult` includes `deduplicated`, and the CLI mirror summary includes it.
+
+### 9.7 Translation Memory (TM)
+
+- TM entries live in the ledger; no separate TM file is kept.
+- Key (`tm_key`): SHA-256 of canonical JSON covering the source text, source/target languages, `engine`, `model`, `prompt_profile`, and, when supplied, the unit `kind` and sorted glossary pairs.
+- A successful non-TM translation records `origins[lang].tm_hash` (the key under the configuration that produced it) and `tm_source` when the source text is TM-eligible (`len(text.strip()) >= tm_min_chars`).
+- The index for a mirror run is keyed by each ledger unit's recorded `tm_hash`; lookups use the current `tm_key`. Changing the model, engine, prompt profile, kind, or glossary therefore invalidates old entries without deleting them.
+- A TM hit records engine=`translation-memory`, cache=`hit`, `tm_hash`, and `tm_source` in `origins[lang]`, validates protected tokens, and is counted in `MirrorResult.tm_hits`.
+- `tm_enabled: false` leaves existing translations reusable, but no TM lookups or hits occur.
 
 ---
 
@@ -1081,6 +1110,12 @@ translation:
     stop:
       - "<|plamo:tag|>"
       - "<|plamo:bos|>"
+  context_lines: 2
+  context_max_chars: 400
+  prompt_profile: default
+  split_threshold: 2000
+  tm_enabled: true
+  tm_min_chars: 40
 checks:
   setup_commands: []
   v5_commands:

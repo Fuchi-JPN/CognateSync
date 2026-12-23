@@ -1,0 +1,88 @@
+{
+  "benchmark": "pr-12-context-memory",
+  "dataset": "synthetic-duplicate-comments",
+  "generated_at": "2026-12-23T11:08:43.891360+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "parameters": {
+    "unique_comments": 40,
+    "copies": 2,
+    "duplicate_units": 80,
+    "latency_ms": 0,
+    "split_threshold": 2000,
+    "long_chars": 10000
+  },
+  "results": {
+    "without_tm": {
+      "stage1_requests": 40,
+      "stage2_requests": 40,
+      "total_requests": 80,
+      "stage1_seconds": 0.1816,
+      "stage2_seconds": 0.8637,
+      "total_seconds": 1.0453,
+      "request_chars": 5360,
+      "stage2_request_chars": 2680,
+      "estimated_tokens": 1340,
+      "stage1_translated": 40,
+      "stage2_translated": 80,
+      "tm_hits": 0,
+      "duplicate_units": 80,
+      "tm_hit_rate": 0.0,
+      "context_capture": {
+        "file": "app/handler_000.py",
+        "symbol": "handler_000",
+        "has_context": true,
+        "has_surrounding": true
+      }
+    },
+    "with_tm": {
+      "stage1_requests": 40,
+      "stage2_requests": 0,
+      "total_requests": 40,
+      "stage1_seconds": 0.1854,
+      "stage2_seconds": 0.6031,
+      "total_seconds": 0.7885,
+      "request_chars": 2680,
+      "stage2_request_chars": 0,
+      "estimated_tokens": 670,
+      "stage1_translated": 40,
+      "stage2_translated": 0,
+      "tm_hits": 80,
+      "duplicate_units": 80,
+      "tm_hit_rate": 1.0,
+      "context_capture": {
+        "file": "app/handler_000.py",
+        "symbol": "handler_000",
+        "has_context": true,
+        "has_surrounding": true
+      }
+    },
+    "request_reduction": 0.5,
+    "long_unit": {
+      "source_chars": 10031,
+      "chunks": 6,
+      "max_chunk_chars": 1995,
+      "translated_chars": 10037,
+      "seconds": 0.0852,
+      "translated_units": 1,
+      "success": true
+    },
+    "context_capture": {
+      "file": "app/handler_000.py",
+      "symbol": "handler_000",
+      "has_context": true,
+      "has_surrounding": true
+    }
+  },
+  "acceptance": {
+    "request_reduction_target": 0.3,
+    "request_reduction_met": true,
+    "tm_hit_rate": 1.0,
+    "long_unit_success": true,
+    "context_captured": true,
+    "met": true
+  }
+}

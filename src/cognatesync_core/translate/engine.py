@@ -13,6 +13,11 @@ from typing import Any, Protocol
 
 from cognatesync_core.config import canonical_json
 from cognatesync_core.models import RetryConfig, TranslationConfig
+from cognatesync_core.translate.context import (
+    join_chunks,
+    prompt_instruction,
+    split_text,
+)
 
 
 class TranslationError(Exception):
@@ -33,6 +38,9 @@ class TranslationRequest:
     glossary: list[dict[str, str]] = field(default_factory=list)
     context: str | None = None
     form: str | None = None
+    symbol: str | None = None
+    file: str | None = None
+    prompt_profile: str = "default"
 
 
 @dataclass
@@ -57,6 +65,7 @@ def translation_config_hash(config: TranslationConfig) -> str:
         "model": config.model,
         "api_key_env": config.api_key_env,
         "params": config.params,
+        "prompt_profile": config.prompt_profile,
     }
     return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
 
@@ -93,9 +102,18 @@ class OpenAICompatibleEngine:
     def build_payload(self, request: TranslationRequest, max_tokens: int) -> dict[str, Any]:
         if not self.endpoint:
             raise TranslationError("translation endpoint is not configured")
+        messages: list[dict[str, str]] = []
+        if self.mode != "plamo_chat_template":
+            system_content = prompt_instruction(
+                request.prompt_profile, request.target_lang
+            )
+            if request.context:
+                system_content = f"{system_content}\n\n{request.context}"
+            messages.append({"role": "system", "content": system_content})
+        messages.append({"role": "user", "content": request.text})
         payload: dict[str, Any] = {
             "model": self.config.model,
-            "messages": [{"role": "user", "content": request.text}],
+            "messages": messages,
             "temperature": self.params.get("temperature", 0),
             "max_tokens": max_tokens,
         }
@@ -113,6 +131,10 @@ class OpenAICompatibleEngine:
                 template_kwargs["glossary"] = request.glossary
             if request.form:
                 template_kwargs["form"] = request.form
+            if request.symbol:
+                template_kwargs["symbol"] = request.symbol
+            if request.file:
+                template_kwargs["file"] = request.file
             payload["chat_template_kwargs"] = template_kwargs
         return payload
 
@@ -141,6 +163,39 @@ class OpenAICompatibleEngine:
             raise TranslationError(f"invalid translation API response: {exc}") from exc
 
     def translate(self, request: TranslationRequest) -> TranslationResponse:
+        threshold = int(self.params.get("split_threshold", 0) or 0)
+        if threshold > 0 and len(request.text) > threshold:
+            return self._translate_split(request, threshold)
+        return self._translate_single(request)
+
+    def _translate_split(
+        self, request: TranslationRequest, threshold: int
+    ) -> TranslationResponse:
+        """Translate a long text chunk by chunk and reassemble the result."""
+        chunks = split_text(request.text, threshold)
+        translated: list[str] = []
+        for index, chunk in enumerate(chunks, start=1):
+            part = TranslationRequest(
+                unit_id=f"{request.unit_id}#{index}",
+                text=chunk,
+                source_lang=request.source_lang,
+                target_lang=request.target_lang,
+                kind=request.kind,
+                glossary=request.glossary,
+                context=request.context,
+                form=request.form,
+                symbol=request.symbol,
+                file=request.file,
+                prompt_profile=request.prompt_profile,
+            )
+            translated.append(self._translate_single(part).text)
+        return TranslationResponse(
+            text=join_chunks(translated),
+            finish_reason="stop",
+            model=self.config.model,
+        )
+
+    def _translate_single(self, request: TranslationRequest) -> TranslationResponse:
         base_max_tokens = int(self.params.get("max_tokens", 1024))
         max_tokens = base_max_tokens
         for attempt in range(2):
@@ -151,7 +206,9 @@ class OpenAICompatibleEngine:
                 text = choice["message"]["content"]
                 finish = choice.get("finish_reason") or ""
             except (KeyError, IndexError, TypeError) as exc:
-                raise TranslationError(f"unexpected translation API response: {data!r}") from exc
+                raise TranslationError(
+                    f"unexpected translation API response: {data!r}"
+                ) from exc
             if finish == "length" and attempt == 0:
                 max_tokens = base_max_tokens * 2
                 continue
@@ -159,7 +216,9 @@ class OpenAICompatibleEngine:
                 raise TranslationError(
                     f"translation did not finish cleanly (finish_reason={finish!r})"
                 )
-            return TranslationResponse(text=text, finish_reason=finish, model=self.config.model)
+            return TranslationResponse(
+                text=text, finish_reason=finish, model=self.config.model
+            )
         raise TranslationError("translation truncated after retry (finish_reason=length)")
 
 

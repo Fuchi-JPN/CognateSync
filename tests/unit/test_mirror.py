@@ -231,3 +231,77 @@ def test_mirror_checkpoints_and_resumes(
     )
     assert result.reused + result.catalog_approved >= len(completed)
     assert completed.isdisjoint({call.unit_id for call in fake_engine.calls})
+
+
+def test_mirror_sends_file_symbol_and_surrounding_context(
+    sample_workspace: Path, fake_engine, tmp_path: Path
+) -> None:
+    workspace = Workspace(sample_workspace)
+    (sample_workspace / "app" / "ctx.py").write_text(
+        "def greet(name):\n"
+        "    # Say hello to the user.\n"
+        "    return name\n",
+        encoding="utf-8",
+    )
+    run_mirror(workspace, "ja", out_path=tmp_path / "mirror", engine=fake_engine)
+    call = next(
+        call for call in fake_engine.calls if call.text == "Say hello to the user."
+    )
+    assert call.file == "app/ctx.py"
+    assert call.symbol == "greet"
+    assert call.context is not None
+    assert "file: app/ctx.py" in call.context
+    assert "symbol: greet" in call.context
+    assert "def greet(name):" in call.context
+
+
+def test_mirror_records_tm_hits(
+    sample_workspace: Path, fake_engine, tmp_path: Path
+) -> None:
+    workspace = Workspace(sample_workspace)
+    config = load_config(workspace)
+    config.translation.tm_min_chars = 10
+    write_config(workspace, config)
+    text = "Reusable comment for the translation memory."
+    (sample_workspace / "app" / "tm_a.py").write_text(f"# {text}\n", encoding="utf-8")
+    run_mirror(workspace, "ja", out_path=tmp_path / "mirror", engine=fake_engine)
+
+    (sample_workspace / "app" / "tm_b.py").write_text(f"# {text}\n", encoding="utf-8")
+    calls_before = len(fake_engine.calls)
+    result = run_mirror(
+        workspace, "ja", out_path=tmp_path / "mirror", engine=fake_engine
+    )
+    assert result.tm_hits == 1
+    assert len(fake_engine.calls) == calls_before
+
+    ledger = load_ledger(workspace)
+    tm_unit = next(
+        unit for unit in ledger.units if unit.path == "app/tm_b.py"
+    )
+    origin = tm_unit.origins["ja"]
+    assert origin.engine == "translation-memory"
+    assert origin.tm_hash is not None
+    assert origin.tm_source == text
+
+
+def test_mirror_tm_invalidated_by_prompt_profile(
+    sample_workspace: Path, fake_engine, tmp_path: Path
+) -> None:
+    workspace = Workspace(sample_workspace)
+    config = load_config(workspace)
+    config.translation.tm_min_chars = 10
+    write_config(workspace, config)
+    text = "Reusable comment for the translation memory."
+    (sample_workspace / "app" / "tm_a.py").write_text(f"# {text}\n", encoding="utf-8")
+    run_mirror(workspace, "ja", out_path=tmp_path / "mirror", engine=fake_engine)
+
+    config = load_config(workspace)
+    config.translation.prompt_profile = "comment"
+    write_config(workspace, config)
+    (sample_workspace / "app" / "tm_b.py").write_text(f"# {text}\n", encoding="utf-8")
+    calls_before = len(fake_engine.calls)
+    result = run_mirror(
+        workspace, "ja", out_path=tmp_path / "mirror", engine=fake_engine
+    )
+    assert result.tm_hits == 0
+    assert len(fake_engine.calls) > calls_before
