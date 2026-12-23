@@ -157,4 +157,21 @@ single CJK regex, while checking ja / ko / fr detection functionally. The
 targets are correct detection for all three languages and a per-text cost
 within a small fixed budget of the legacy check.
 
+## PR-12 context, long text, and translation memory
+
+```sh
+python benchmarks/bench_translation_memory.py \
+  --unique-comments 40 \
+  --copies 2 \
+  --json-out benchmarks/results/2026-12-20/pr-12.json
+```
+
+The script translates a synthetic workspace in two stages, then adds duplicate
+units and compares translation memory disabled against enabled. It records
+translation requests, estimated tokens, wall time, and the TM hit rate, and it
+exercises a single 10,000-character unit through context-aware chunk splitting
+and reassembly. The targets are a 30% or greater request reduction on the
+duplicate data, a TM hit on the duplicates, and a successful 10,000-character
+unit translation.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

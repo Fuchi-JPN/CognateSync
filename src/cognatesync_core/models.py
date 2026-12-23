@@ -111,6 +111,9 @@ class I18nConfig(StrictModel):
     catalog_dir: str = "locales"
 
 
+PROMPT_PROFILES = ("default", "comment", "ui", "document")
+
+
 class RetryConfig(StrictModel):
     max_attempts: int = 3
     backoff_seconds: float = 1.0
@@ -139,6 +142,12 @@ class TranslationConfig(StrictModel):
     concurrency: int = 1
     retry: RetryConfig = Field(default_factory=RetryConfig)
     checkpoint_every: int = 50
+    context_lines: int = 2
+    context_max_chars: int = 400
+    prompt_profile: str = "default"
+    split_threshold: int = 2000
+    tm_enabled: bool = True
+    tm_min_chars: int = 40
 
     @field_validator("concurrency")
     @classmethod
@@ -152,6 +161,27 @@ class TranslationConfig(StrictModel):
     def _validate_checkpoint_every(cls, value: int) -> int:
         if value < 1:
             raise ValueError("checkpoint_every must be at least 1")
+        return value
+
+    @field_validator("context_lines", "context_max_chars", "tm_min_chars")
+    @classmethod
+    def _validate_non_negative(cls, value: int) -> int:
+        if value < 0:
+            raise ValueError("must not be negative")
+        return value
+
+    @field_validator("split_threshold")
+    @classmethod
+    def _validate_split_threshold(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("split_threshold must be at least 1")
+        return value
+
+    @field_validator("prompt_profile")
+    @classmethod
+    def _validate_prompt_profile(cls, value: str) -> str:
+        if value not in PROMPT_PROFILES:
+            raise ValueError(f"prompt_profile must be one of {sorted(PROMPT_PROFILES)}")
         return value
 
 
@@ -245,6 +275,8 @@ class TranslationOrigin(StrictModel):
     engine: str | None = None
     config_hash: str | None = None
     cache: Literal["hit", "miss"] | None = None
+    tm_hash: str | None = None
+    tm_source: str | None = None
 
 
 class LedgerUnit(StrictModel):
@@ -254,6 +286,7 @@ class LedgerUnit(StrictModel):
     structure_path: str | None = None
     message_key: str | None = None
     source_hash: str
+    source_text: str = ""
     status: SourceStatus = "new"
     translations: dict[str, TranslationText] = Field(default_factory=dict)
     translation_statuses: dict[str, UnitStatus] = Field(default_factory=dict)

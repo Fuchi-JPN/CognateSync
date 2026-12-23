@@ -34,9 +34,14 @@ from cognatesync_core.pipeline.units import (
     TranslatableUnit,
     collect_units,
     oriented_glossary,
-    protected_tokens,
 )
 from cognatesync_core.placeholders import extract_placeholders
+from cognatesync_core.translate.context import (
+    build_context,
+    is_tm_eligible,
+    protected_tokens,
+    tm_key,
+)
 from cognatesync_core.translate.engine import (
     TranslationEngine,
     TranslationError,
@@ -82,6 +87,7 @@ class MirrorResult:
     overridden: int = 0
     catalog_approved: int = 0
     deduplicated: int = 0
+    tm_hits: int = 0
 
 
 @dataclass
@@ -225,6 +231,12 @@ def run_mirror(
     )
     context = config.translation.params.get("context")
     context_text = context if isinstance(context, str) else None
+    engine_params = getattr(engine, "params", None)
+    if isinstance(engine_params, dict):
+        engine_params["split_threshold"] = config.translation.split_threshold
+    prompt_profile = config.translation.prompt_profile
+    tm_enabled = config.translation.tm_enabled
+    tm_min_chars = config.translation.tm_min_chars
 
     translated = 0
     reused = 0
@@ -232,9 +244,29 @@ def run_mirror(
     overridden = 0
     catalog_approved = 0
     deduplicated = 0
+    tm_hits = 0
     translations_by_entry: dict[str, str] = {}
     groups: dict[tuple[str, str], _TranslationGroup] = {}
     group_order: list[tuple[str, str]] = []
+    tm_index: dict[str, tuple[str, str]] = {}
+    if tm_enabled:
+        for other in ledger.units:
+            existing_translation = other.translations.get(language)
+            if (
+                existing_translation is None
+                or not existing_translation.text
+                or other.status in ("deleted", "changed")
+            ):
+                continue
+            if not is_tm_eligible(other.source_text, tm_min_chars):
+                continue
+            other_origin = other.origins.get(language)
+            if other_origin is None or not other_origin.tm_hash:
+                continue
+            tm_index.setdefault(
+                other_origin.tm_hash,
+                (other.source_text, existing_translation.text),
+            )
 
     for unit, entry in outcome.assignments:
         if entry.status == "review-required":
@@ -271,6 +303,32 @@ def run_mirror(
         ):
             translations_by_entry[entry.id] = existing.text
             reused += 1
+        elif tm_enabled and (
+            (tm_lookup_key := tm_key(
+                unit.text,
+                source_lang=config.source_lang,
+                target_lang=language,
+                config=config.translation,
+                kind=unit.kind,
+                glossary=glossary_pairs,
+            ))
+            in tm_index
+        ):
+            hit = tm_index[tm_lookup_key]
+            tm_source, tm_text = hit
+            validate_translation(unit.text, tm_text)
+            entry.translations[language] = TranslationText(
+                lang=language, text=tm_text
+            )
+            entry.translation_statuses[language] = "translated"
+            entry.origins[language] = TranslationOrigin(
+                engine="translation-memory",
+                cache="hit",
+                tm_hash=tm_lookup_key,
+                tm_source=tm_source,
+            )
+            translations_by_entry[entry.id] = tm_text
+            tm_hits += 1
         else:
             key = (unit.text, unit.kind)
             group = groups.get(key)
@@ -299,7 +357,15 @@ def run_mirror(
                 target_lang=language,
                 kind=unit.kind,
                 glossary=glossary_pairs,
-                context=context_text,
+                context=build_context(
+                    file=unit.file,
+                    symbol=unit.symbol,
+                    surrounding=unit.surrounding,
+                    base_context=context_text,
+                ),
+                symbol=unit.symbol,
+                file=unit.file,
+                prompt_profile=prompt_profile,
             )
             return translate_with_retry(engine, request, retry)
 
@@ -317,6 +383,18 @@ def run_mirror(
                         validate_translation(unit.text, response.text)
                     primary_entry = group.primary[1]
                     for _unit, entry in group.members:
+                        tm_hash = (
+                            tm_key(
+                                _unit.text,
+                                source_lang=config.source_lang,
+                                target_lang=language,
+                                config=config.translation,
+                                kind=_unit.kind,
+                                glossary=glossary_pairs,
+                            )
+                            if is_tm_eligible(_unit.text, tm_min_chars)
+                            else None
+                        )
                         entry.translations[language] = TranslationText(
                             lang=language, text=response.text
                         )
@@ -326,11 +404,15 @@ def run_mirror(
                             engine=config.translation.engine,
                             config_hash=engine_hash,
                             cache="miss" if entry is primary_entry else "hit",
+                            tm_hash=tm_hash,
+                            tm_source=_unit.text if tm_hash else None,
                         )
                         translations_by_entry[entry.id] = response.text
                         translated += 1
                         if entry is not primary_entry:
                             deduplicated += 1
+                        if tm_enabled and tm_hash is not None:
+                            tm_index[tm_hash] = (_unit.text, response.text)
                 except Exception as exc:  # noqa: BLE001 - recorded and re-raised below
                     if first_error is None:
                         first_error = exc
@@ -415,4 +497,5 @@ def run_mirror(
         overridden=overridden,
         catalog_approved=catalog_approved,
         deduplicated=deduplicated,
+        tm_hits=tm_hits,
     )

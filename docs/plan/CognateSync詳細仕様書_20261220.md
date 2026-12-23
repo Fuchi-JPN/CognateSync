@@ -169,6 +169,12 @@ L3(デプロイ):
 | `translation.retry.max_attempts` | int | `3` | リトライを含む最大試行回数(1 以上) |
 | `translation.retry.backoff_seconds` | float | `1.0` | 指数バックオフの基準秒(0 以上) |
 | `translation.checkpoint_every` | int | `50` | 台帳を保存する単位ユニット数(1 以上) |
+| `translation.context_lines` | int | `2` | ユニットの前後に周辺コンテキストとして含めるソース行数(0 以上、0 で無効) |
+| `translation.context_max_chars` | int | `400` | 周辺コンテキストの最大文字数(0 以上、0 で無制限) |
+| `translation.prompt_profile` | str | `default` | プロンプトプロファイル(`default` / `comment` / `ui` / `document`) |
+| `translation.split_threshold` | int | `2000` | 長文分割のしきい値(文字数、1 以上。超える unit は分割) |
+| `translation.tm_enabled` | bool | `true` | 翻訳メモリを有効にする |
+| `translation.tm_min_chars` | int | `40` | 翻訳メモリ対象にする最小の空白除去後原文長(0 以上) |
 | `checks.setup_commands` | list[str] | `[]` | V5/V7 の前に mirror/deploy で実行するセットアップコマンド |
 | `checks.v5_commands` | list[str] | `[]` | ビルド・テストコマンド |
 | `checks.v6_commands` | list[str] | `[]` | GUI テストコマンド |
@@ -200,7 +206,7 @@ L3(デプロイ):
 ハッシュ:
 - `config_hash(config) = sha256(canonical_json(config.model_dump(mode="json")))`
 - `canonical_json`: `json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))`
-- `translation_config_hash` は `engine`、`endpoint`、`model`、`api_key_env`、`params` のみを対象とし、実行設定(`concurrency`、`retry`、`checkpoint_every`)は含めない
+- `translation_config_hash` は `engine`、`endpoint`、`model`、`api_key_env`、`params`、`prompt_profile` のみを対象とし、実行設定(`concurrency`、`retry`、`checkpoint_every`)は含めない
 
 ---
 
@@ -256,10 +262,13 @@ L3(デプロイ):
 - `structure_path`: str \| null(構造パス)
 - `message_key`: str \| null(メッセージユニットのみ)
 - `source_hash`: 原文の SHA-256(`sha256:<hex>`)
+- `source_text`: str(原文。既定 `""`。翻訳メモリとコンテキスト用に記録)
 - `status`: ソース状態 `new` / `changed` / `review-required` / `deleted`(既定 `new`)
 - `translations`: `dict[lang, {lang, text}]`(言語別の訳文)
 - `translation_statuses`: `dict[lang, status]`(`translated` / `approved`)
-- `origins`: `dict[lang, {model, engine, config_hash, cache}]`(`cache` は `hit` / `miss`)
+- `origins`: `dict[lang, {model, engine, config_hash, cache, tm_hash, tm_source}]`(`cache` は `hit` / `miss`)
+  - `tm_hash`: 訳文生成時の翻訳メモリキー。TM 索引はこの保存値で引くため、設定変更で既存エントリが無効化される
+  - `tm_source`: TM エントリの原文(またはヒット元の原文)。TM 対象外では null
 
 複数言語の訳文を同時に保持する。`ledger_hash` は canonical JSON の SHA-256。
 
@@ -411,10 +420,16 @@ L1 から以下を集める:
 - `__COGNATESYNC_JINJA_<n>__`
 - バッククォートのコードスパン `` `...` ``
 - 出現回数を含む `Counter`
+- 長文分割(`split_text`)は保護トークンの内側では切らない
 
 用語ペア(`oriented_glossary`):
 - `term.source` と `term.target` の両方に言語があれば、その方向のペアを返す
 - 逆方向の定義も利用可能
+
+各 Python/スクリプト/テンプレート unit に付与するコンテキスト:
+- `symbol`: unit より上で最も近い外側シンボル名(`symbol_for`: `def` / `class` / `function` / `const` / `let` / `var` / arrow)
+- `surrounding`: 前後 `translation.context_lines` 行まで。`translation.context_max_chars` で切り詰める
+- `build_context(file, symbol, surrounding, base_context)` が `file:`、`symbol:`、`surrounding:` を組み立て、`translation.params.context` があれば先頭に付ける
 
 ### 6.6 再対応付け(`rematch`)
 
@@ -549,17 +564,21 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - `endpoint` の末尾が `/chat/completions` でなければ補う
 - リクエスト:
   - `model`: `translation.model`
-  - `messages`: `[{"role": "user", "content": text}]`
+  - `messages`:
+    - `plain` モード: プロンプトプロファイルの指示(リクエストに context があれば付加)を入れた `system` メッセージに続けて、本文を入れた `user` メッセージ
+    - `plamo_chat_template` モード: 本文のみを入れた `user` メッセージ
   - `temperature`: `params.temperature`(既定 0)
   - `max_tokens`: `params.max_tokens`(既定 1024)
   - `stop`: `params.stop`(あれば)
-  - `chat_template_kwargs`(`mode == "plamo_chat_template"` のとき): `target_lang`、`source_lang`、`context`(リクエストに context があれば)、`glossary`(あれば)、`form`(あれば)
+  - `chat_template_kwargs`(`mode == "plamo_chat_template"` のとき): `target_lang`、`source_lang`、`context`(リクエストに context があれば)、`glossary`(あれば)、`form`(あれば)、`symbol`(あれば)、`file`(あれば)
+- プロンプトプロファイル(`translation.prompt_profile`): `default`、`comment`、`ui`、`document`。`prompt_instruction(profile, target_lang)` が指示文を選ぶ
+- 長文: `split_threshold > 0` かつ `len(text) > split_threshold` のとき、`split_text`(段落→行→文→強制分割。保護トークンの内側では切らない)で分割し、各チャンクを翻訳して `join_chunks` で再結合する
 - API キー: `api_key_env` の環境変数。未設定ならエラー
 - HTTP ヘッダ: `Authorization: Bearer <key>`(キーがある場合)
 - タイムアウト: `params.timeout`(既定 600 秒)
 - `finish_reason == "length"` のとき、1 回だけ `max_tokens` を 2 倍にして再試行
 - `finish_reason != "stop"` はエラー
-- `config_hash()` は `translation_config_hash(config)`(canonical JSON の SHA-256。`concurrency`、`retry`、`checkpoint_every` は含めない)
+- `config_hash()` は `translation_config_hash(config)`(canonical JSON の SHA-256。`concurrency`、`retry`、`checkpoint_every` は含めない。`prompt_profile` は含む)
 - 例外は `TranslationError`(CLI では終了コード 6)
 - `TranslationError.retryable` は HTTP 429/5xx とネットワークエラーで true、その他の 4xx と不正レスポンスで false
 - `translate_with_retry(engine, request, retry)` は `retryable=True` の例外を `backoff_seconds * 2^attempt` で再試行する。mirror と spec で使用
@@ -584,7 +603,8 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
    1. **オーバーライド**(unit ID 一致) — 保護トークン検証、その言語の status=`approved`、origin=`override`/`hit`、`overridden++`
    2. **承認済みメッセージカタログ**(message unit かつ approved) — 保護トークン検証、その言語の status=`approved`、origin=`message-catalog`/`hit`、`catalog_approved++`
    3. **既存訳文**(台帳のその言語の `translations[lang]`) — 再利用、`reused++`
-   4. **エンジン翻訳** — 同一 `(text, kind)` のユニットを 1 回だけ翻訳して fan-out。保護トークン検証、その言語の status=`translated`、origin=`engine`、`translated++`、重複分は `deduplicated++`
+   4. **翻訳メモリ**(`tm_enabled` のとき) — 台帳の origin に保存された `tm_hash` で構築した索引を現在の TM キーで検索。ヒット時は保護トークン検証、その言語の status=`translated`、origin の engine=`translation-memory`/`cache="hit"` と `tm_hash`/`tm_source`、`tm_hits++`
+   5. **エンジン翻訳** — 同一 `(text, kind)` のユニットを 1 回だけ翻訳して fan-out。保護トークン検証、その言語の status=`translated`、origin=`engine`、`translated++`、重複分は `deduplicated++`。リクエストには `file`、`symbol`、`context`(`build_context` で構築)、`prompt_profile` を含め、エンジンの `split_threshold` に `translation.split_threshold` を設定する
    - ソース状態が `review-required` のユニットはスキップし `review_required++`
 7. 台帳を保存(原子的な書き込み。`checkpoint_every` ごとに途中保存)
 8. 対象言語カタログを書き出す(ソースカタログのキー順、訳文があるもののみ。status は approved なら approved、それ以外は draft)
@@ -594,7 +614,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
    - テンプレート(インライン `<script>` のコメント・文字列を含む)を `apply_template_translations` で反映
    - `locales/<lang>.json` を生成(`{"messages": [{"key", "text"}]}`)
    - `.cognatesync/mirror/units.json` を生成(台帳のスナップショット)
-10. 結果: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved, deduplicated)`
+10. 結果: `MirrorResult(language, mirror_path, translated, reused, review_required, ledger, overridden, catalog_approved, deduplicated, tm_hits)`
 
 ### 9.3 保護トークンの検証
 
@@ -620,6 +640,15 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - `translation.checkpoint_every` 単位の完了ごとに台帳を原子的に保存する。途中で失敗した場合は、完了済みの翻訳を保存してから例外を再送出する。再実行時は保存済みの訳文を再利用する。
 - `write_ledger` は一時ファイルに書いて `os.replace` する。
 - `MirrorResult` は `deduplicated` を含む。CLI の mirror サマリーにも含める。
+
+### 9.7 翻訳メモリ(TM)
+
+- TM エントリは台帳に保持する。別の TM ファイルは持たない。
+- キー(`tm_key`): 原文、ソース/対象言語、`engine`、`model`、`prompt_profile`、および指定時は unit の `kind` とソート済み用語ペアを含む canonical JSON の SHA-256。
+- 通常翻訳が成功すると、原文が TM 対象(`len(text.strip()) >= tm_min_chars`)の場合に、その設定で生成したキーを `origins[lang].tm_hash` に、原文を `tm_source` に記録する。
+- mirror 実行時の索引は、各台帳ユニットに保存された `tm_hash` をキーにする。検索には現在の `tm_key` を使う。そのため model、engine、プロンプトプロファイル、kind、用語集の変更で既存エントリは削除せずに無効化される。
+- TM ヒットは `origins[lang]` に engine=`translation-memory`、cache=`hit`、`tm_hash`、`tm_source` を記録し、保護トークンを検証して `MirrorResult.tm_hits` に数える。
+- `tm_enabled: false` では既存訳文は再利用できるが、TM の検索とヒットは行われない。
 
 ---
 
@@ -1079,6 +1108,12 @@ translation:
     stop:
       - "<|plamo:tag|>"
       - "<|plamo:bos|>"
+  context_lines: 2
+  context_max_chars: 400
+  prompt_profile: default
+  split_threshold: 2000
+  tm_enabled: true
+  tm_min_chars: 40
 checks:
   setup_commands: []
   v5_commands:

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-from collections import Counter
 from dataclasses import dataclass
 
 from cognatesync_core.analysis import AnalysisCache, extract_source_file
@@ -13,12 +11,13 @@ from cognatesync_core.config import load_config
 from cognatesync_core.discovery import SourceFiles, scan_source_files
 from cognatesync_core.extract.base import text_hash
 from cognatesync_core.models import Glossary
+from cognatesync_core.translate.context import (
+    surrounding_context,
+    symbol_for,
+)
 from cognatesync_core.workspace import Workspace
 
 MESSAGE_PATH = ".cognatesync/messages/en.yaml"
-_PLACEHOLDER_RE = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
-_JINJA_PLACEHOLDER_RE = re.compile(r"__COGNATESYNC_JINJA_\d+__")
-_BACKTICK_RE = re.compile(r"`([^`]+)`")
 
 
 @dataclass(frozen=True)
@@ -32,15 +31,8 @@ class TranslatableUnit:
     structure_path: str
     message_key: str | None = None
     explicit_id: str | None = None
-
-
-def protected_tokens(text: str) -> Counter[str]:
-    """Return placeholders, Jinja placeholders, and backtick code spans."""
-    tokens: Counter[str] = Counter()
-    tokens.update(_PLACEHOLDER_RE.findall(text))
-    tokens.update(_JINJA_PLACEHOLDER_RE.findall(text))
-    tokens.update(_BACKTICK_RE.findall(text))
-    return tokens
+    symbol: str | None = None
+    surrounding: str | None = None
 
 
 def oriented_glossary(
@@ -77,6 +69,23 @@ def collect_units(
         source_files.template,
         source_files.script,
     )
+    context_lines = config.translation.context_lines
+    context_max_chars = config.translation.context_max_chars
+
+    def context_for(source: str, line: int) -> tuple[str | None, str | None]:
+        if context_lines <= 0:
+            return None, None
+        lines = source.splitlines()
+        return (
+            symbol_for(lines, line),
+            surrounding_context(
+                lines,
+                line,
+                context_lines=context_lines,
+                max_chars=context_max_chars,
+            ),
+        )
+
     for path in python_files:
         rel = path.relative_to(workspace.root).as_posix()
         source = path.read_text(encoding="utf-8")
@@ -85,6 +94,7 @@ def collect_units(
         )
         for unit in extraction.units:
             if unit.kind in ("comment", "docstring"):
+                symbol, surrounding = context_for(source, unit.line)
                 units.append(
                     TranslatableUnit(
                         kind=unit.kind,
@@ -95,6 +105,8 @@ def collect_units(
                         source_hash=unit.source_hash,
                         structure_path=unit.structure_path or "",
                         explicit_id=unit.unit_id,
+                        symbol=symbol,
+                        surrounding=surrounding,
                     )
                 )
     for path in template_files:
@@ -111,6 +123,7 @@ def collect_units(
             else:
                 collect = False
             if collect:
+                symbol, surrounding = context_for(source, unit.line)
                 units.append(
                     TranslatableUnit(
                         kind=unit.kind,
@@ -121,6 +134,8 @@ def collect_units(
                         source_hash=unit.source_hash,
                         structure_path=unit.structure_path or "",
                         explicit_id=unit.unit_id,
+                        symbol=symbol,
+                        surrounding=surrounding,
                     )
                 )
     for path in script_files:
@@ -137,6 +152,7 @@ def collect_units(
             else:
                 collect = False
             if collect:
+                symbol, surrounding = context_for(source, unit.line)
                 units.append(
                     TranslatableUnit(
                         kind=unit.kind,
@@ -147,6 +163,8 @@ def collect_units(
                         source_hash=unit.source_hash,
                         structure_path=unit.structure_path or "",
                         explicit_id=unit.unit_id,
+                        symbol=symbol,
+                        surrounding=surrounding,
                     )
                 )
     try:

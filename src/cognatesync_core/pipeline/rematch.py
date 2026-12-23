@@ -92,6 +92,7 @@ def rematch(units: list[TranslatableUnit], existing: Ledger, project_id: str) ->
                     structure_path=unit.structure_path,
                     message_key=unit.message_key,
                     source_hash=unit.source_hash,
+                    source_text=unit.text,
                     status="new",
                 )
                 entries.append(entry)
@@ -136,6 +137,7 @@ def rematch(units: list[TranslatableUnit], existing: Ledger, project_id: str) ->
                 structure_path=unit.structure_path,
                 message_key=unit.message_key,
                 source_hash=unit.source_hash,
+                source_text=unit.text,
                 status="review-required" if ambiguous else "new",
             )
             entries.append(entry)
@@ -159,6 +161,7 @@ def rematch(units: list[TranslatableUnit], existing: Ledger, project_id: str) ->
         entry.structure_path = unit.structure_path
         entry.message_key = unit.message_key
         entry.source_hash = unit.source_hash
+        entry.source_text = unit.text
         assignments.append((unit, entry))
 
     for entry in entries:

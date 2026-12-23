@@ -242,3 +242,97 @@ def test_openai_engine_marks_retryable_http_errors(
     with pytest.raises(TranslationError) as exc:
         engine.translate(make_request())
     assert exc.value.retryable is True
+
+
+def test_prompt_profile_system_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = OpenAICompatibleEngine(make_config())
+    captured: list[dict] = []
+
+    def fake_urlopen(req, timeout=None):
+        captured.append(json.loads(req.data.decode("utf-8")))
+        return FakeResponse(
+            {"choices": [{"message": {"content": "こんにちは"}, "finish_reason": "stop"}]}
+        )
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    request = TranslationRequest(
+        unit_id="cs_test",
+        text="Hello world",
+        source_lang="en",
+        target_lang="ja",
+        kind="comment",
+        prompt_profile="comment",
+    )
+    engine.translate(request)
+    messages = captured[0]["messages"]
+    assert messages[0]["role"] == "system"
+    assert "comment" in messages[0]["content"]
+    assert messages[1] == {"role": "user", "content": "Hello world"}
+
+
+def test_plain_payload_includes_context_in_system_message() -> None:
+    engine = OpenAICompatibleEngine(make_config())
+    request = TranslationRequest(
+        unit_id="cs_test",
+        text="Hello world",
+        source_lang="en",
+        target_lang="ja",
+        kind="comment",
+        context="file: app/routes.py\nsymbol: greet\nsurrounding:\ndef greet():",
+        symbol="greet",
+        file="app/routes.py",
+    )
+    payload = engine.build_payload(request, 256)
+    system_content = payload["messages"][0]["content"]
+    assert "file: app/routes.py" in system_content
+    assert "symbol: greet" in system_content
+    assert "surrounding:" in system_content
+    assert payload["messages"][1] == {"role": "user", "content": "Hello world"}
+
+
+def test_plamo_payload_includes_symbol_and_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = OpenAICompatibleEngine(make_config(mode="plamo_chat_template"))
+    request = TranslationRequest(
+        unit_id="cs_test",
+        text="Hello world",
+        source_lang="en",
+        target_lang="ja",
+        kind="comment",
+        symbol="greet",
+        file="app/routes.py",
+    )
+    payload = engine.build_payload(request, 256)
+    kwargs = payload["chat_template_kwargs"]
+    assert kwargs["symbol"] == "greet"
+    assert kwargs["file"] == "app/routes.py"
+    assert all(message["role"] == "user" for message in payload["messages"])
+
+
+def test_long_text_is_split_and_reassembled(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = OpenAICompatibleEngine(make_config(split_threshold=100))
+    requests: list[str] = []
+
+    def fake_urlopen(req, timeout=None):
+        body = json.loads(req.data.decode("utf-8"))
+        text = body["messages"][-1]["content"]
+        requests.append(text)
+        return FakeResponse(
+            {"choices": [{"message": {"content": "訳" + text}, "finish_reason": "stop"}]}
+        )
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    long_text = "\n".join(f"Sentence number {index}." for index in range(40))
+    assert len(long_text) > 100
+    response = engine.translate(
+        TranslationRequest(
+            unit_id="cs_long",
+            text=long_text,
+            source_lang="en",
+            target_lang="ja",
+            kind="docstring",
+        )
+    )
+    assert len(requests) > 1
+    assert all(len(chunk) <= 100 for chunk in requests)
+    assert "".join(requests) == long_text
+    assert response.text == "".join("訳" + chunk for chunk in requests)
