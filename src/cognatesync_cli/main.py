@@ -15,6 +15,7 @@ from cognatesync_cli.commands import (
     mcp,
     mirror,
     package,
+    projects,
     report,
     rules,
     serve,
@@ -42,6 +43,7 @@ cli.add_command(status.status_cmd)
 cli.add_command(mirror.mirror_cmd)
 cli.add_command(verify.verify_cmd)
 cli.add_command(package.package_cmd)
+cli.add_command(projects.projects_group)
 cli.add_command(report.report_cmd)
 cli.add_command(serve.serve_cmd)
 cli.add_command(job.job_group)

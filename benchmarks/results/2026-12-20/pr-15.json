@@ -1,0 +1,74 @@
+{
+  "benchmark": "pr-15-monorepo",
+  "dataset": "two-package-monorepo",
+  "generated_at": "2026-12-25T14:50:34.872180+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "parameters": {
+    "packages": [
+      "api",
+      "web"
+    ],
+    "latency_ms": 2,
+    "changed_files": [
+      "packages/web/app/routes.py"
+    ]
+  },
+  "results": {
+    "full": {
+      "seconds": 0.6555,
+      "packages_run": 2,
+      "all_passed": true,
+      "engine_calls": 30,
+      "per_package": [
+        {
+          "name": "api",
+          "seconds": 0.3395,
+          "audit_units": 40,
+          "translated": 15,
+          "reused": 0,
+          "verify_passed": true
+        },
+        {
+          "name": "web",
+          "seconds": 0.316,
+          "audit_units": 40,
+          "translated": 15,
+          "reused": 0,
+          "verify_passed": true
+        }
+      ]
+    },
+    "incremental": {
+      "seconds": 0.3518,
+      "packages_run": 1,
+      "all_passed": true,
+      "engine_calls": 1,
+      "impacted": [
+        "web"
+      ],
+      "per_package": [
+        {
+          "name": "web",
+          "seconds": 0.3518,
+          "audit_units": 41,
+          "translated": 1,
+          "reused": 19,
+          "verify_passed": true
+        }
+      ]
+    },
+    "time_reduction": 0.4633
+  },
+  "acceptance": {
+    "two_packages": true,
+    "full_passed": true,
+    "incremental_selected_web_only": true,
+    "incremental_passed": true,
+    "incremental_faster": true,
+    "met": true
+  }
+}

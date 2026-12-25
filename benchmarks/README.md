@@ -202,4 +202,18 @@ JSON, Android `strings.xml`, and iOS `.strings`, verifying exact round-trip
 equality for every format. The targets are round-trip equality and practical
 per-format time (under 1 second).
 
+## PR-15 monorepo project graph
+
+```sh
+python benchmarks/bench_monorepo.py \
+  --json-out benchmarks/results/2026-12-20/pr-15.json
+```
+
+The script builds a two-package monorepo (`api`, and `web` depending on
+`api`) with a shared glossary, then runs audit, mirror, and verify for both
+packages. It modifies a file under `web`, computes the impacted package set
+from the manifest graph, and reruns only the impacted package. The targets
+are package-level execution for both packages and a faster incremental run
+that selects only `web`.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

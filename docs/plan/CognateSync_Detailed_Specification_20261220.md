@@ -146,6 +146,27 @@ L3 (deployment):
 | Template | `.html` `.htm` `.jinja` `.jinja2` `.j2` `.njk` | Selected per file by extension (`.html`/`.htm` fall back to reference_stack) |
 | Script | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | Scanned for all stacks |
 
+### 3.5 Monorepo Projects (`.cognatesync/projects.yaml`)
+
+`ProjectsManifest`:
+- `schema_version`: int (default 1)
+- `shared_glossary`: relative path (default `.cognatesync/glossary.yaml`); null disables shared terms
+- `projects`: list of `ProjectSpec`
+
+`ProjectSpec`:
+- `name`: lowercase project identifier (`[a-z][a-z0-9_-]*`, unique)
+- `path`: relative package path (no `..`, paths must not overlap)
+- `depends_on`: list of project names (must exist and be acyclic)
+
+- Each package path is an initialized CognateSync workspace (`.cognatesync/config.yaml`)
+- Shared glossary terms are merged into each package glossary when loaded through a monorepo workspace (`Workspace(..., shared_glossary=path)`) or when `Workspace.discover()` finds the package under a projects manifest; a package term with the same ID takes precedence
+- `topological_order(manifest)` returns dependencies before dependents
+- `impacted_projects(manifest, changed_paths)` returns directly changed projects and their transitive dependents; changes to the shared glossary or projects manifest impact all projects, unrelated paths impact none
+- `changed_paths_from_git(root, since)` returns `git diff --name-only <since>` plus untracked files
+- `workspace_for_project(root, manifest, name)` builds the package `Workspace` with the shared glossary
+- `select_projects(manifest, names=..., changed_files=...)` returns the selected projects in topological order
+- CLI `projects` runs `list`, `graph`, `impact`, `audit`, `mirror`, `verify`, and `package` for selected packages (`--package NAME`, `--changed`, `--since REF`, `--changed-file PATH`); package commands run in dependency order and exit non-zero if any package fails
+
 ---
 
 ## 4. Configuration (`.cognatesync/config.yaml`)
@@ -948,6 +969,13 @@ Required 11 headings:
 | `glossary extract` | `--json` | Report used / unresolved / unused / dynamic keys |
 | `i18n import` | `--format`, `--input`, `--language`, `--status`, `--json` | Import an external i18n file and merge it into the YAML catalog |
 | `i18n export` | `--format`, `--output`, `--language`, `--json` | Export a YAML message catalog to an external i18n format |
+| `projects list` | `--json` | List monorepo packages and the shared glossary |
+| `projects graph` | `--json` | Show the project dependency graph and topological order |
+| `projects impact` | `--changed`, `--since`, `--changed-file`, `--json` | Show packages impacted by changed paths |
+| `projects audit` | `--package`, `--changed`, `--since`, `--changed-file`, `--fast`, `--no-cache`, `--json` | Audit selected packages |
+| `projects mirror` | `--package`, `--changed`, `--since`, `--changed-file`, `--lang`, `--no-cache`, `--json` | Generate L2 mirrors for selected packages |
+| `projects verify` | `--package`, `--changed`, `--since`, `--changed-file`, `--lang`, `--suite`, `--no-cache`, `--json` | Verify selected packages |
+| `projects package` | `--package`, `--changed`, `--since`, `--changed-file`, `--lang`, `--no-cache`, `--json` | Package selected packages |
 | `status` | `--json` | Settings, languages, term count, message count |
 | `mirror` | `--lang`, `--out`, `--json` | Generate L2 |
 | `verify` | `--lang`, `--mirror`, `--suite predeploy|deploy|all`, `--deploy`, `--json` | Verification |

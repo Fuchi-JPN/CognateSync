@@ -144,6 +144,27 @@ L3(デプロイ):
 | テンプレート | `.html` `.htm` `.jinja` `.jinja2` `.j2` `.njk` | 拡張子でファイル単位に選択(`.html`/`.htm` は reference_stack にフォールバック) |
 | スクリプト | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | 全スタックで走査 |
 
+### 3.5 モノレポプロジェクト(`.cognatesync/projects.yaml`)
+
+`ProjectsManifest`:
+- `schema_version`: int(既定 1)
+- `shared_glossary`: 相対パス(既定 `.cognatesync/glossary.yaml`)。null で共有用語を無効化
+- `projects`: `ProjectSpec` のリスト
+
+`ProjectSpec`:
+- `name`: 小文字のプロジェクト識別子(`[a-z][a-z0-9_-]*`、一意)
+- `path`: 相対パッケージパス(`..` 禁止、パス同士の重複・入れ子は禁止)
+- `depends_on`: プロジェクト名のリスト(存在すること、循環なし)
+
+- 各パッケージパスは初期化済みの CognateSync ワークスペース(`.cognatesync/config.yaml`)であること
+- 共有用語集は、モノレポ用ワークスペース(`Workspace(..., shared_glossary=path)`)または `Workspace.discover()` が projects マニフェスト配下のパッケージを検出したときに各パッケージの用語集へマージされる。同じ ID のパッケージ側用語が優先される
+- `topological_order(manifest)` は依存先を先に返す
+- `impacted_projects(manifest, changed_paths)` は変更されたプロジェクトとその推移的依存先を返す。共有用語集または projects マニフェストの変更は全プロジェクトに影響し、無関係なパスは影響なし
+- `changed_paths_from_git(root, since)` は `git diff --name-only <since>` と未追跡ファイルを返す
+- `workspace_for_project(root, manifest, name)` は共有用語集付きのパッケージ `Workspace` を作る
+- `select_projects(manifest, names=..., changed_files=...)` は選択プロジェクトをトポロジカル順で返す
+- CLI `projects` は選択パッケージに対する `list`、`graph`、`impact`、`audit`、`mirror`、`verify`、`package` を提供する(`--package NAME`、`--changed`、`--since REF`、`--changed-file PATH`)。パッケージ処理は依存順に実行し、1 つでも失敗すれば非ゼロ終了する
+
 ---
 
 ## 4. 設定(`.cognatesync/config.yaml`)
@@ -946,6 +967,13 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 | `glossary extract` | `--json` | 使用/未解決/未使用/動的キーのレポート |
 | `i18n import` | `--format`、`--input`、`--language`、`--status`、`--json` | 外部 i18n ファイルをインポートし YAML カタログへマージ |
 | `i18n export` | `--format`、`--output`、`--language`、`--json` | YAML メッセージカタログを外部 i18n 形式へエクスポート |
+| `projects list` | `--json` | モノレポのパッケージと共有用語集の一覧 |
+| `projects graph` | `--json` | プロジェクト依存グラフとトポロジカル順の表示 |
+| `projects impact` | `--changed`、`--since`、`--changed-file`、`--json` | 変更パスの影響を受けるパッケージの表示 |
+| `projects audit` | `--package`、`--changed`、`--since`、`--changed-file`、`--fast`、`--no-cache`、`--json` | 選択パッケージの監査 |
+| `projects mirror` | `--package`、`--changed`、`--since`、`--changed-file`、`--lang`、`--no-cache`、`--json` | 選択パッケージの L2 生成 |
+| `projects verify` | `--package`、`--changed`、`--since`、`--changed-file`、`--lang`、`--suite`、`--no-cache`、`--json` | 選択パッケージの検証 |
+| `projects package` | `--package`、`--changed`、`--since`、`--changed-file`、`--lang`、`--no-cache`、`--json` | 選択パッケージのパッケージ化 |
 | `status` | `--json` | 設定・言語・用語数・メッセージ数 |
 | `mirror` | `--lang`、`--out`、`--json` | L2 生成 |
 | `verify` | `--lang`、`--mirror`、`--suite predeploy|deploy|all`、`--deploy`、`--json` | 検証 |
