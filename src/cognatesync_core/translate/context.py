@@ -10,8 +10,10 @@ from dataclasses import dataclass
 
 from cognatesync_core.config import canonical_json
 from cognatesync_core.models import PROMPT_PROFILES, TranslationConfig
+from cognatesync_core.placeholders import placeholder_occurrences
 
 _PLACEHOLDER_RE = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
+_ICU_ARG_RE = re.compile(r"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*,")
 _JINJA_PLACEHOLDER_RE = re.compile(r"__COGNATESYNC_JINJA_\d+__")
 _BACKTICK_RE = re.compile(r"`([^`]+)`")
 _PROTECTED_PATTERNS = (
@@ -106,11 +108,27 @@ def build_context(
 
 
 def protected_tokens(text: str) -> Counter[str]:
-    """Return placeholders, Jinja placeholders, and backtick code spans."""
+    """Return placeholders, ICU arguments, Jinja placeholders, and code spans."""
     tokens: Counter[str] = Counter()
-    for pattern in _PROTECTED_PATTERNS:
+    for pattern in (_JINJA_PLACEHOLDER_RE, _BACKTICK_RE):
         tokens.update(pattern.findall(text))
+    for kind, name in placeholder_occurrences(text):
+        token = f"{{{name}}}" if kind == "simple" else f"icu:{name}"
+        tokens[token] += 1
     return tokens
+
+
+def _icu_span_end(text: str, start: int) -> int:
+    depth = 0
+    for index in range(start, len(text)):
+        char = text[index]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+    return len(text)
 
 
 def protected_token_spans(text: str) -> list[tuple[int, int]]:
@@ -118,6 +136,10 @@ def protected_token_spans(text: str) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
     for pattern in _PROTECTED_PATTERNS:
         spans.extend(match.span() for match in pattern.finditer(text))
+    spans.extend(
+        (match.start(), _icu_span_end(text, match.start()))
+        for match in _ICU_ARG_RE.finditer(text)
+    )
     spans.sort()
     return spans
 

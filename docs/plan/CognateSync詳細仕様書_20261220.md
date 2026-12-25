@@ -282,7 +282,7 @@ L3(デプロイ):
 `MessageEntry`:
 - `key`: メッセージキー(必須)
 - `text`: str(必須)
-- `placeholders`: list[str](既定 `[]`)。`text` から抽出した `{name}` の集合と一致しなければ検証エラー
+- `placeholders`: list[str](既定 `[]`)。`text` から抽出した `{name}` と ICU 引数(`{count, plural, ...}` など)の集合と一致しなければ検証エラー
 - `status`: `draft` / `approved` / `review-required`(既定 `draft`)
 
 `messages_hash` は canonical JSON の SHA-256。
@@ -353,6 +353,20 @@ v1 台帳は読み込み時に v2 へ自動移行する(`current_translation` �
 - `.gitignore` と `scan.include` は適用しない(既存 manifest との互換性のため)
 - 各ファイルについて「相対パス(UTF-8) + NUL + 内容 + NUL」を SHA-256 に投入
 - 結果は `sha256:<hex>`
+
+### 5.10 i18n 形式の相互運用
+
+- 対応形式: `gettext`(`.po`)、`arb`(Flutter ARB)、`xliff`(1.2 / 2.0)、`i18next`(ネストまたはフラット JSON)、`android`(`strings.xml`)、`ios`(`.strings`)
+- 形式名は別名(`po`、`xlf`、`i18next-json`、`strings-xml`、`apple-strings` など)を受け付け、ファイル名から自動判定もできる
+- インポートしたキーは有効なメッセージキーへ正規化する(`inventory_title` → `inventory.title`、camelCase はセグメント分割、単一セグメントには `import.` を付与)。正規化後に重複するキーはエラー
+- インポート時は `placeholders`(ICU 引数を含む)を計算し、その言語の YAML カタログへマージする:
+  - インポートに含まれない既存キーは保持する
+  - 新規キーは `--status` の状態で追加する
+  - 既存キーの本文が変わった場合は更新する(状態は `--status`)。同一内容のエントリは状態を維持する
+  - `ImportSummary` は `imported` / `added` / `updated` / `unchanged` / `retained` を返す
+- `import_catalog` / `export_catalog` と `cognatesync i18n import|export` は UTF-8 ファイルを読み書きする
+- `--language` 省略時は ARB の `@@locale`、XLIFF の `target-language` / `trgLang`、gettext の `Language:` から言語を検出し、なければ `source_lang` を使う
+- ICU MessageFormat の引数はプレースホルダーとして抽出し、`{name}`、Jinja プレースホルダー、バッククォートのコードスパンとともに保護トークン(`icu:<name>`)として扱う
 
 ---
 
@@ -930,6 +944,8 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 | `glossary add-message` | `--key`、`--text`、`--status`、`--json` | ソースカタログにメッセージ追加(既存キーはエラー) |
 | `glossary list` | `--json` | 用語とソースメッセージの一覧 |
 | `glossary extract` | `--json` | 使用/未解決/未使用/動的キーのレポート |
+| `i18n import` | `--format`、`--input`、`--language`、`--status`、`--json` | 外部 i18n ファイルをインポートし YAML カタログへマージ |
+| `i18n export` | `--format`、`--output`、`--language`、`--json` | YAML メッセージカタログを外部 i18n 形式へエクスポート |
 | `status` | `--json` | 設定・言語・用語数・メッセージ数 |
 | `mirror` | `--lang`、`--out`、`--json` | L2 生成 |
 | `verify` | `--lang`、`--mirror`、`--suite predeploy|deploy|all`、`--deploy`、`--json` | 検証 |

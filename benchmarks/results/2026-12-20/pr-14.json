@@ -1,0 +1,69 @@
+{
+  "benchmark": "pr-14-i18n-interop",
+  "dataset": "synthetic-1000-messages",
+  "generated_at": "2026-12-25T14:40:32.452376+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "parameters": {
+    "messages": 1000,
+    "runs": 3
+  },
+  "results": {
+    "messages": 1000,
+    "runs": 3,
+    "formats": {
+      "gettext": {
+        "export_seconds": 0.0023,
+        "import_seconds": 0.02935,
+        "total_seconds": 0.03165,
+        "roundtrip_equal": true,
+        "output_chars": 110680
+      },
+      "arb": {
+        "export_seconds": 0.00065,
+        "import_seconds": 0.00115,
+        "total_seconds": 0.0018,
+        "roundtrip_equal": true,
+        "output_chars": 78623
+      },
+      "xliff": {
+        "export_seconds": 0.02262,
+        "import_seconds": 0.01366,
+        "total_seconds": 0.03627,
+        "roundtrip_equal": true,
+        "output_chars": 183841
+      },
+      "i18next": {
+        "export_seconds": 0.00278,
+        "import_seconds": 0.00266,
+        "total_seconds": 0.00544,
+        "roundtrip_equal": true,
+        "output_chars": 74620
+      },
+      "android": {
+        "export_seconds": 0.00864,
+        "import_seconds": 0.00558,
+        "total_seconds": 0.01422,
+        "roundtrip_equal": true,
+        "output_chars": 96664
+      },
+      "ios": {
+        "export_seconds": 0.0018,
+        "import_seconds": 0.0314,
+        "total_seconds": 0.0332,
+        "roundtrip_equal": true,
+        "output_chars": 77609
+      }
+    },
+    "max_total_seconds": 0.03627
+  },
+  "acceptance": {
+    "roundtrip_all": true,
+    "target_seconds_per_format": 1.0,
+    "within_time_target": true,
+    "met": true
+  }
+}
