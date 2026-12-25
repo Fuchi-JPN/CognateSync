@@ -979,7 +979,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 | `verify` | `--lang`、`--mirror`、`--suite predeploy|deploy|all`、`--deploy`、`--json` | 検証 |
 | `package` | `--lang`、`--mirror`、`--out`、`--json` | L3 生成 |
 | `report` | `--json` | manifest とレポートの一覧 |
-| `serve` | `--host`(既定 127.0.0.1)、`--port`(既定 8000)、`--token` | REST API + Web 管理画面 |
+| `serve` | `--host`、`--port`、`--token`、`--viewer-token`、`--operator-token`、`--workspace NAME=PATH`、`--workers`、`--cost-per-million-tokens` | REST API + Web 管理画面 |
 | `job list` | `--limit`、`--status`、`--json` | ジョブ一覧 |
 | `job status <id>` | `--json` | ジョブ状態 |
 | `mcp` | — | stdio MCP サーバー |
@@ -1029,16 +1029,18 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 
 ### 15.1 起動
 
-- `create_app(workspace, token=None, start_worker=True)`
-- `serve` コマンド: host 既定 `127.0.0.1`、port 既定 `8000`
-- token は `--token` または `COGNATESYNC_SERVER_TOKEN`
-- ジョブワーカーは単一スレッド(既定ポーリング 0.5 秒)
+- `create_app(workspace, token=None, start_worker=True, workspaces=None, workers=1, tokens=None, cost_per_million_tokens=0.0)`
+- `serve` コマンド: host 既定 `127.0.0.1`、port 既定 `8000`、`--workers` 既定 `1`、追加ワークスペース用に `--workspace NAME=PATH` を複数指定可能
+- token: `--token`(admin)または `COGNATESYNC_SERVER_TOKEN`、`--viewer-token` または `COGNATESYNC_SERVER_VIEWER_TOKEN`、`--operator-token` または `COGNATESYNC_SERVER_OPERATOR_TOKEN`
+- ジョブワーカーは N スレッド(既定 1、ポーリング 0.5 秒)で、別ワークスペースは並列に実行し、同じワークスペース内のジョブは直列化する
 - 起動時に `running` のままのジョブを `failed` に回復
 
 ### 15.2 認証
 
-- token が設定されている場合、`/v1/*`(ただし `/v1/health` を除く)に `Authorization: Bearer <token>` が必要
-- 一致しない場合は 401
+- いずれかの token が設定されている場合、`/v1/*`(ただし `/v1/health` を除く)に `Authorization: Bearer <token>` が必要
+- ロールは `viewer` < `operator` < `admin`: GET は `viewer`、`POST /v1/jobs` と `POST /v1/jobs/{id}/cancel` は `operator`、`admin` は全操作可能
+- token の欠落・不一致は 401、権限不足は 403
+- token が未設定の場合、`/v1/*` は認証なし
 - **Web 画面(`/`、`/web/*`)は認証対象外**(ローカルホスト利用を想定)
 
 ### 15.3 REST API
@@ -1046,29 +1048,34 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 | メソッド | パス | 内容 |
 |---|---|---|
 | GET | `/v1/health` | `{status: "ok", version}`(認証不要) |
-| GET | `/v1/project` | config、用語数、メッセージ数、ユニット状態数、manifest |
-| GET | `/v1/assets/glossary` | 用語集のダンプ |
-| GET | `/v1/assets/messages?lang=` | メッセージカタログのダンプ(既定はソース言語) |
-| GET | `/v1/units` | 台帳のユニット一覧(言語別の translations / translation_statuses / origins を含む) |
-| GET | `/v1/reports` | レポートファイル名の一覧 |
-| GET | `/v1/reports/{name}` | レポート JSON |
-| GET | `/v1/manifest` | manifest JSON(なければ 404) |
-| POST | `/v1/jobs` | ジョブ作成(202)。本文 `{type, language?, params?, idempotency_key?}` |
-| GET | `/v1/jobs?limit=&status=` | ジョブ一覧 |
+| GET | `/v1/workspaces` | 全ワークスペースの名前とルートパス |
+| GET | `/v1/metrics` | HTTP・ジョブのメトリクスとコスト見積もり |
+| GET | `/v1/project` | config、用語数、メッセージ数、ユニット状態数、manifest(`workspace` 任意) |
+| GET | `/v1/assets/glossary` | 用語集のダンプ(`workspace` 任意) |
+| GET | `/v1/assets/messages?lang=` | メッセージカタログのダンプ(既定はソース言語、`workspace` 任意) |
+| GET | `/v1/units` | 台帳のユニット一覧(言語別の translations / translation_statuses / origins を含む、`workspace` 任意) |
+| GET | `/v1/reports` | レポートファイル名の一覧(`workspace` 任意) |
+| GET | `/v1/reports/{name}` | レポート JSON(`workspace` 任意) |
+| GET | `/v1/manifest` | manifest JSON(なければ 404、`workspace` 任意) |
+| POST | `/v1/jobs` | ジョブ作成(202)。本文 `{type, language?, params?, idempotency_key?, workspace?, priority?}` |
+| GET | `/v1/jobs?limit=&status=&workspace=` | ジョブ一覧(ワークスペースで絞り込み可能) |
 | GET | `/v1/jobs/{id}` | ジョブ詳細 |
-| POST | `/v1/jobs/{id}/cancel` | キャンセル(queued のみ)。404 / 409 |
+| POST | `/v1/jobs/{id}/cancel` | queued のキャンセルまたは running へのキャンセル要求。404 / 409 |
 
 - OpenAPI: `/docs`、`/openapi.json`
+- ワークスペース対象エンドポイントは既定で `default`。未知の `workspace` は 404(ジョブ作成は 400)
 
 ### 15.4 ジョブ
 
 - 保存先: `.cognatesync/jobs.db`(SQLite、WAL)
-- テーブル `jobs`: `id`、`type`、`status`、`language`、`params`、`summary`、`error`、`idempotency_key`、`created_at`、`started_at`、`finished_at`
+- テーブル `jobs`: `id`、`type`、`status`、`language`、`params`、`summary`、`error`、`idempotency_key`、`created_at`、`started_at`、`finished_at`、`workspace`、`priority`、`progress`、`progress_message`、`cancel_requested`、`worker`、`duration_seconds`
 - 種別: `audit` / `mirror` / `verify` / `package`
 - 状態: `queued` / `running` / `succeeded` / `failed` / `unsupported` / `review-required` / `canceled`
 - `idempotency_key` は一意。既存ならそのジョブを返す
-- `claim_next` は `BEGIN IMMEDIATE` で最古の queued を running に
-- キャンセルは queued のみ
+- `claim_next` は `BEGIN IMMEDIATE` で、running ジョブを持たないワークスペースの queued のうち優先度が高いもの(`priority DESC, created_at, id`)を running に移す
+- 同一ワークスペースで同時に running になるジョブは最大 1 件。複数ワーカーは別ワークスペースのジョブを並列実行する
+- queued のキャンセルは `canceled` にし、running のキャンセルは `cancel_requested` を立てる。ワーカーは協調チェックポイントで `JobCanceled` を送出し `canceled` にする
+- `progress` / `progress_message` はジョブ段階(0〜100)を表し、終了時に `worker` と `duration_seconds` を記録する
 - 実行:
   - `audit`: 監査(fast=False)。成功/失敗/未対応、summary は監査サマリー
   - `mirror`: ミラー。監査ブロックは failed/unsupported、`TranslationError` は failed + error、summary は言語・パス・translated/reused/review_required/overridden/catalog_approved。`mirror-<lang>.json` を保存。`review_required > 0` なら status=`review-required`
@@ -1090,6 +1097,12 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - override 保存は `.cognatesync/overrides/<lang>.yaml` に upsert し、台帳の status を `approved` にする
 - 承認は台帳の status を `approved` にする(訳文が必要)
 - Web 画面では config / 用語 / カタログの編集、spec の実行、ジョブのキャンセルはできない
+
+### 15.6 可観測性
+
+- 構造化ログはロガー `cognatesync.server` の JSON 行で、`server.started`、`server.stopped`、`job.created`、`job.finished`、`job.cancel` を出力する(ジョブ ID、種別、ワークスペース、状態、優先度、所要時間、ワーカーなどのフィールド)
+- `GET /v1/metrics` は `schema_version`、`observed_at`、`http`(`requests`、`errors`、`total_seconds`、`by_status`、`by_route`)、`jobs`(`total`、`by_status`、`by_type`、`by_workspace`、`total_duration_seconds`、`average_duration_seconds`)、`workspaces`、`cost_estimate` を返す
+- `cost_estimate` はワークスペースごとの台帳 `source_text` の文字数を合計し、トークン数を `ceil(chars / 4)`、`estimated_cost_usd = estimated_tokens / 1_000_000 * price_per_million_tokens` で見積もる
 
 ---
 
@@ -1127,7 +1140,8 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - L2 / L3 は手で編集しない
 - `.cognatesync` は L3 に含めない
 - 台帳・オーバーライド・カタログは CLI / Web 画面で更新する
-- ジョブは単一ワーカー。サーバー再起動時、running のジョブは failed になる
+- ジョブはワーカープールで処理し、別ワークスペースは並列、同一ワークスペース内は直列。サーバー再起動時、running のジョブは failed になる
+- API token は RBAC(`viewer` / `operator` / `admin`)に対応。外部公開時は TLS と認証なしの Web 画面の保護を行う
 - レポート・manifest・jobs.db は `.cognatesync/` 配下に蓄積される
 
 ---
@@ -1155,7 +1169,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - **テンプレートの t() キー**: 静的キー(クォート文字列の第 1 引数、kwargs 付き含む)と動的キーを検出。テンプレート内の複雑な式は対象外
 - **V6 のブラウザチェック**: `v6_browser` は対象言語のテキストと `expect_text` を確認するスモークチェック。複数画面・操作を伴う宣言的な Playwright E2E は `v6_scenarios` を使う。既存の E2E テストは `v6_commands` で実行できる
 - **Web 画面**: 認証なし、config / 用語 / カタログの編集・spec 実行・ジョブキャンセルは不可
-- **サーバー**: 1 ワークスペース・1 ワーカー。ジョブはキューに蓄積
+- **サーバー**: 複数ワークスペース・複数ワーカースレッド(既定 1)。ジョブはワークスペース別キューで管理し、同一ワークスペースで同時実行するジョブは最大 1 件。Web 画面は認証なし
 - **人間レビュー**: 翻訳の承認は自動では強制されない(`review-required` は V1 で失敗)
 - **古いメッセージキー**: `spec --prune` で削除可能。ターゲットカタログの余分なキーは V1 で検出
 - **Windows(Docker)再現確認**: Linux 環境で確認済み。Windows 側の確認は別途

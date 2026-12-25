@@ -981,7 +981,7 @@ Required 11 headings:
 | `verify` | `--lang`, `--mirror`, `--suite predeploy|deploy|all`, `--deploy`, `--json` | Verification |
 | `package` | `--lang`, `--mirror`, `--out`, `--json` | Generate L3 |
 | `report` | `--json` | List manifests and reports |
-| `serve` | `--host` (default 127.0.0.1), `--port` (default 8000), `--token` | REST API + Web admin UI |
+| `serve` | `--host`, `--port`, `--token`, `--viewer-token`, `--operator-token`, `--workspace NAME=PATH`, `--workers`, `--cost-per-million-tokens` | REST API + Web admin UI |
 | `job list` | `--limit`, `--status`, `--json` | List jobs |
 | `job status <id>` | `--json` | Job status |
 | `mcp` | — | stdio MCP server |
@@ -1031,16 +1031,18 @@ Structure of `make_result`:
 
 ### 15.1 Startup
 
-- `create_app(workspace, token=None, start_worker=True)`
-- `serve` command: host default `127.0.0.1`, port default `8000`
-- Token is `--token` or `COGNATESYNC_SERVER_TOKEN`
-- The job worker is single-threaded (default polling 0.5 seconds)
+- `create_app(workspace, token=None, start_worker=True, workspaces=None, workers=1, tokens=None, cost_per_million_tokens=0.0)`
+- `serve` command: host default `127.0.0.1`, port default `8000`, `--workers` default `1`, `--workspace NAME=PATH` repeatable for extra workspaces
+- Tokens: `--token` (admin) or `COGNATESYNC_SERVER_TOKEN`; `--viewer-token` or `COGNATESYNC_SERVER_VIEWER_TOKEN`; `--operator-token` or `COGNATESYNC_SERVER_OPERATOR_TOKEN`
+- The job worker pool runs N threads (default 1, polling 0.5 seconds); different workspaces run concurrently, while jobs in the same workspace are serialized
 - On startup, jobs left in `running` are recovered to `failed`
 
 ### 15.2 Authentication
 
-- If a token is set, `/v1/*` (except `/v1/health`) requires `Authorization: Bearer <token>`
-- Mismatch → 401
+- When any token is configured, `/v1/*` (except `/v1/health`) requires `Authorization: Bearer <token>`
+- Roles are `viewer` < `operator` < `admin`: GET endpoints require `viewer`; `POST /v1/jobs` and `POST /v1/jobs/{id}/cancel` require `operator`; `admin` can do everything
+- Missing or mismatched token → 401; insufficient role → 403
+- When no token is configured, `/v1/*` is open
 - **Web screens (`/`, `/web/*`) are not subject to authentication** (assumes localhost use)
 
 ### 15.3 REST API
@@ -1048,29 +1050,34 @@ Structure of `make_result`:
 | Method | Path | Content |
 |---|---|---|
 | GET | `/v1/health` | `{status: "ok", version}` (no authentication) |
-| GET | `/v1/project` | config, term count, message count, unit status counts, manifest |
-| GET | `/v1/assets/glossary` | Dump of the glossary |
-| GET | `/v1/assets/messages?lang=` | Dump of the message catalog (defaults to the source language) |
-| GET | `/v1/units` | List of ledger units (including per-language translations / translation_statuses / origins) |
-| GET | `/v1/reports` | List of report file names |
-| GET | `/v1/reports/{name}` | Report JSON |
-| GET | `/v1/manifest` | Manifest JSON (404 if absent) |
-| POST | `/v1/jobs` | Create a job (202). Body `{type, language?, params?, idempotency_key?}` |
-| GET | `/v1/jobs?limit=&status=` | List of jobs |
+| GET | `/v1/workspaces` | Names and root paths of all workspaces |
+| GET | `/v1/metrics` | HTTP/job metrics and cost estimates |
+| GET | `/v1/project` | config, term count, message count, unit status counts, manifest (optional `workspace`) |
+| GET | `/v1/assets/glossary` | Dump of the glossary (optional `workspace`) |
+| GET | `/v1/assets/messages?lang=` | Dump of the message catalog (defaults to the source language; optional `workspace`) |
+| GET | `/v1/units` | List of ledger units (including per-language translations / translation_statuses / origins; optional `workspace`) |
+| GET | `/v1/reports` | List of report file names (optional `workspace`) |
+| GET | `/v1/reports/{name}` | Report JSON (optional `workspace`) |
+| GET | `/v1/manifest` | Manifest JSON (404 if absent; optional `workspace`) |
+| POST | `/v1/jobs` | Create a job (202). Body `{type, language?, params?, idempotency_key?, workspace?, priority?}` |
+| GET | `/v1/jobs?limit=&status=&workspace=` | List of jobs, optionally filtered by workspace |
 | GET | `/v1/jobs/{id}` | Job details |
-| POST | `/v1/jobs/{id}/cancel` | Cancel (queued only). 404 / 409 |
+| POST | `/v1/jobs/{id}/cancel` | Cancel queued or request cancellation of running job. 404 / 409 |
 
 - OpenAPI: `/docs`, `/openapi.json`
+- Workspace-scoped endpoints default to `default`; an unknown `workspace` returns 404 (job creation returns 400)
 
 ### 15.4 Jobs
 
 - Storage: `.cognatesync/jobs.db` (SQLite, WAL)
-- Table `jobs`: `id`, `type`, `status`, `language`, `params`, `summary`, `error`, `idempotency_key`, `created_at`, `started_at`, `finished_at`
+- Table `jobs`: `id`, `type`, `status`, `language`, `params`, `summary`, `error`, `idempotency_key`, `created_at`, `started_at`, `finished_at`, `workspace`, `priority`, `progress`, `progress_message`, `cancel_requested`, `worker`, `duration_seconds`
 - Types: `audit` / `mirror` / `verify` / `package`
 - Statuses: `queued` / `running` / `succeeded` / `failed` / `unsupported` / `review-required` / `canceled`
 - `idempotency_key` is unique. If it already exists, return that job
-- `claim_next` uses `BEGIN IMMEDIATE` to move the oldest queued job to running
-- Cancellation is only for queued jobs
+- `claim_next` uses `BEGIN IMMEDIATE` to pick the highest-priority queued job (`priority DESC, created_at, id`) for a workspace without a running job and moves it to running
+- A workspace has at most one running job; multiple workers run jobs from different workspaces concurrently
+- Cancellation of queued jobs sets `canceled`; cancellation of running jobs sets `cancel_requested` and the worker honors it at cooperative checkpoints (`JobCanceled` → `canceled`)
+- `progress` / `progress_message` report job stages (0–100); workers record `worker` and `duration_seconds` on finish
 - Execution:
   - `audit`: audit (fast=False). success/failure/unsupported; summary is the audit summary
   - `mirror`: mirror. Audit block is failed/unsupported; `TranslationError` is failed + error; summary includes language, path, translated/reused/review_required/overridden/catalog_approved. Saves `mirror-<lang>.json`. If `review_required > 0`, status=`review-required`
@@ -1092,6 +1099,12 @@ Structure of `make_result`:
 - Saving an override upserts to `.cognatesync/overrides/<lang>.yaml` and sets the ledger status to `approved`
 - Approving sets the ledger status to `approved` (a translation is required)
 - The Web screen cannot edit config / terms / catalogs, run spec, or cancel jobs
+
+### 15.6 Observability
+
+- Structured logs are JSON lines from logger `cognatesync.server` with events `server.started`, `server.stopped`, `job.created`, `job.finished`, and `job.cancel` (fields include job id, type, workspace, status, priority, duration, worker)
+- `GET /v1/metrics` returns `schema_version`, `observed_at`, `http` (`requests`, `errors`, `total_seconds`, `by_status`, `by_route`), `jobs` (`total`, `by_status`, `by_type`, `by_workspace`, `total_duration_seconds`, `average_duration_seconds`), `workspaces`, and `cost_estimate`
+- `cost_estimate` sums ledger `source_text` characters per workspace, estimates tokens as `ceil(chars / 4)`, and computes `estimated_cost_usd = estimated_tokens / 1_000_000 * price_per_million_tokens`
 
 ---
 
@@ -1129,7 +1142,8 @@ Structure of `make_result`:
 - Do not edit L2 / L3 by hand
 - Do not include `.cognatesync` in L3
 - Update the ledger, overrides, and catalogs via the CLI / Web screen
-- Jobs use a single worker. On server restart, running jobs become failed
+- Jobs use a worker pool; worker threads run different workspaces concurrently and serialize jobs within a workspace. On server restart, running jobs become failed
+- API tokens support RBAC (`viewer` / `operator` / `admin`). When exposed, use TLS and protect the unauthenticated Web screen
 - Reports, manifests, and jobs.db accumulate under `.cognatesync/`
 
 ---
@@ -1157,7 +1171,7 @@ Structure of `make_result`:
 - **Template t() keys**: detects static keys (quoted string first argument, including with kwargs) and dynamic keys. Complex expressions in templates are out of scope
 - **V6 browser check**: `v6_browser` is a smoke check for target-language text and `expect_text`. Use `v6_scenarios` for declarative multi-screen/action Playwright E2E, or add existing E2E tests to `v6_commands`
 - **Web screen**: no authentication; cannot edit config / terms / catalogs, run spec, or cancel jobs
-- **Server**: 1 workspace, 1 worker. Jobs accumulate in the queue
+- **Server**: multiple workspaces and worker threads (default 1); jobs are queued per workspace and at most one job per workspace runs at a time. The Web screen has no authentication
 - **Human review**: translation approval is not enforced automatically (`review-required` fails V1)
 - **Stale message keys**: can be removed with `spec --prune`. Extra keys in the target catalog are detected by V1
 - **Windows (Docker) reproduction confirmation**: confirmed in a Linux environment. Windows-side confirmation is separate

@@ -1,0 +1,100 @@
+{
+  "benchmark": "pr-16-server-jobs",
+  "dataset": "4-mirror-jobs-4-workspaces",
+  "generated_at": "2026-12-25T15:05:06.986549+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "parameters": {
+    "jobs": 4,
+    "workspaces": 4,
+    "latency_ms": 300,
+    "sequential_workers": 1,
+    "parallel_workers": 4
+  },
+  "results": {
+    "sequential": {
+      "workers": 1,
+      "jobs": 4,
+      "seconds": 1.565,
+      "throughput_jobs_per_second": 2.56,
+      "statuses": {
+        "succeeded": 4
+      },
+      "all_succeeded": true,
+      "metrics": {
+        "total": 4,
+        "by_status": {
+          "succeeded": 4
+        },
+        "by_type": {
+          "mirror": 4
+        },
+        "by_workspace": {
+          "default": 1,
+          "ws1": 1,
+          "ws2": 1,
+          "ws3": 1
+        },
+        "total_duration_seconds": 1.505583,
+        "average_duration_seconds": 0.376396
+      }
+    },
+    "parallel": {
+      "workers": 4,
+      "jobs": 4,
+      "seconds": 0.6057,
+      "throughput_jobs_per_second": 6.6,
+      "statuses": {
+        "succeeded": 4
+      },
+      "all_succeeded": true,
+      "metrics": {
+        "total": 4,
+        "by_status": {
+          "succeeded": 4
+        },
+        "by_type": {
+          "mirror": 4
+        },
+        "by_workspace": {
+          "default": 1,
+          "ws1": 1,
+          "ws2": 1,
+          "ws3": 1
+        },
+        "total_duration_seconds": 1.893088,
+        "average_duration_seconds": 0.473272
+      }
+    },
+    "speedup": 2.58,
+    "metrics_output": {
+      "total": 4,
+      "by_status": {
+        "succeeded": 4
+      },
+      "by_type": {
+        "mirror": 4
+      },
+      "by_workspace": {
+        "default": 1,
+        "ws1": 1,
+        "ws2": 1,
+        "ws3": 1
+      },
+      "total_duration_seconds": 1.893088,
+      "average_duration_seconds": 0.473272
+    }
+  },
+  "acceptance": {
+    "four_jobs": true,
+    "all_jobs_succeeded": true,
+    "parallel_faster": true,
+    "speedup_target": 2.0,
+    "within_speedup_target": true,
+    "metrics_present": true,
+    "met": true
+  }
+}
