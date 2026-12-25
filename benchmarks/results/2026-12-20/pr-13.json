@@ -1,0 +1,48 @@
+{
+  "benchmark": "pr-13-scenario-e2e",
+  "dataset": "synthetic-two-screen-poker",
+  "generated_at": "2026-12-25T14:20:54.773852+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64"
+  },
+  "parameters": {
+    "languages": [
+      "en",
+      "ja"
+    ],
+    "screens": 2,
+    "steps": 11,
+    "timeout_seconds": 20
+  },
+  "results": {
+    "en": {
+      "passed": true,
+      "seconds": 3.1657,
+      "screenshots": 2,
+      "screenshot_files": [
+        "index.png",
+        "rules.png"
+      ],
+      "errors": []
+    },
+    "ja": {
+      "passed": true,
+      "seconds": 2.8738,
+      "screenshots": 2,
+      "screenshot_files": [
+        "index.png",
+        "rules.png"
+      ],
+      "errors": []
+    },
+    "total_seconds": 6.0395,
+    "total_screenshots": 4
+  },
+  "acceptance": {
+    "both_languages_success": true,
+    "two_or_more_screens": true,
+    "met": true
+  }
+}

@@ -213,6 +213,103 @@ def test_v6_browser_check(mirrored) -> None:
     assert report.passed, failing
 
 
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def test_v6_scenarios_check(mirrored) -> None:
+    pytest.importorskip("playwright.sync_api")
+    chrome = shutil.which("google-chrome") or shutil.which("chromium")
+    if chrome is None:
+        pytest.skip("no chrome executable available")
+    workspace, mirror = mirrored
+    port = _free_port()
+    data = yaml.safe_load(workspace.config_path.read_text(encoding="utf-8"))
+    data["checks"]["v6_commands"] = []
+    data["checks"]["v6_scenarios"] = [
+        {
+            "name": "sample-flow",
+            "command": f"python -m flask --app app run --port {port}",
+            "url": f"http://127.0.0.1:{port}/",
+            "timeout_seconds": 30,
+            "executable_path": chrome,
+            "steps": [
+                {
+                    "action": "assert_text",
+                    "selector": "h1",
+                    "text": "備品在庫管理",
+                },
+                {"action": "assert_visible", "selector": "input"},
+                {"action": "screenshot", "path": "index.png"},
+            ],
+            "languages": {
+                "ja": {"expect_text": ["備品"], "expect_scripts": ["Han"]}
+            },
+        }
+    ]
+    workspace.config_path.write_text(
+        yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+    report = run_verify(workspace, "ja", mirror_path=mirror, suite="predeploy")
+    failing = [check for check in report.checks if not check.passed]
+    assert report.passed, failing
+    screenshot = (
+        workspace.cognatesync_dir / "scenarios" / "ja" / "sample-flow" / "index.png"
+    )
+    assert screenshot.is_file()
+
+
+def test_v6_scenarios_report_failing_step(mirrored) -> None:
+    pytest.importorskip("playwright.sync_api")
+    chrome = shutil.which("google-chrome") or shutil.which("chromium")
+    if chrome is None:
+        pytest.skip("no chrome executable available")
+    workspace, mirror = mirrored
+    port = _free_port()
+    data = yaml.safe_load(workspace.config_path.read_text(encoding="utf-8"))
+    data["checks"]["v6_commands"] = []
+    data["checks"]["v6_scenarios"] = [
+        {
+            "name": "broken-flow",
+            "command": f"python -m flask --app app run --port {port}",
+            "url": f"http://127.0.0.1:{port}/",
+            "timeout_seconds": 30,
+            "executable_path": chrome,
+            "steps": [
+                {"action": "assert_visible", "selector": "h1"},
+                {
+                    "action": "click",
+                    "selector": "[data-testid='missing']",
+                    "timeout_seconds": 0.5,
+                },
+            ],
+            "expect_text": ["備品"],
+        }
+    ]
+    workspace.config_path.write_text(
+        yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+    report = run_verify(workspace, "ja", mirror_path=mirror, suite="predeploy")
+    assert not report.passed
+    v6 = next(check for check in report.checks if check.id == "V6")
+    assert not v6.passed
+    detail = "\n".join(v6.details)
+    assert "broken-flow" in detail
+    assert "failed at step 2 (click)" in detail
+    screenshot = (
+        workspace.cognatesync_dir
+        / "scenarios"
+        / "ja"
+        / "broken-flow"
+        / "failure-step-2.png"
+    )
+    assert screenshot.is_file()
+
+
 def browser_config(**kwargs) -> BrowserCheckConfig:
     return BrowserCheckConfig(command="x", url="http://127.0.0.1:9/", **kwargs)
 
