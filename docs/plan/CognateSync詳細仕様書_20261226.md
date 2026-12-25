@@ -1,8 +1,8 @@
 # CognateSync 詳細仕様書
 
-- **版**: 2026-12-20(実装ベース)
-- **対象実装**: CognateSync 0.1.0(作成時点の最新コミット `9d80ecc`)
-- **関連文書**: `README.md`、`docs/plan/CognateSync仕様案_20261220.md`、`docs/plan/CognateSync開発報告書_20261220.md`、`docs/plan/CognateSync利用ガイド_20261220.md`
+- **版**: 2026-12-26(実装ベース)
+- **対象実装**: CognateSync 0.1.0(2026-12-26 時点の最新コミット `0c579d6`、PR-13〜PR-16 反映)
+- **関連文書**: `README.md`、`docs/plan/CognateSync仕様案_20261220.md`、`docs/plan/CognateSync開発報告書_20261220.md`、`docs/plan/CognateSync利用ガイド_20261226.md`
 
 本書は、**現在の実装**を正として、設定・資産・抽出・監査・翻訳・ミラー・検証・パッケージ・CLI・サーバー・MCP の仕様を記述する。設計の背景や実験結果は開発報告書を参照。
 
@@ -1148,7 +1148,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 
 ## 18. テストと品質
 
-- テスト: **133 passed, 1 skipped**(作成時点)
+- テスト: **285 passed, 1 skipped**(2026-12-26 時点)
 - テスト配置: `tests/unit`、`tests/integration`、fixtures `tests/fixtures/sample_l1`(Flask)と `sample_node`(Node)
 - ruff: `src`、`tests`、`experiments`、`e2e` でクリーン
 - 実験スクリプト: `experiments/`(評価、M3、realistic)
@@ -1343,13 +1343,18 @@ checks:
 | `5213889` | ポーカー: 仕様、遊べる L1/L3、レビュー済み日本語訳、両言語 E2E |
 | `f67182f` | 開発報告書 |
 | `9d80ecc` | 利用ガイド |
+| `79688f2` | PR-12: 翻訳コンテキスト、長文分割、翻訳メモリ |
+| `b13273d` | PR-13: V6/V7 へ宣言的なシナリオ E2E を統合 |
+| `74deb44` | PR-14: i18n 形式の相互運用(6 形式) |
+| `d5521fa` | PR-15: モノレポ/プロジェクトグラフと共有用語集 |
+| `0c579d6` | PR-16: マルチワーカー/複数ワークスペース/RBAC/可観測性 |
 
 ### 20.7 参考
 
 - `docs/plan/CognateSync仕様案_20261220.md`: 設計仕様
 - `docs/plan/CognateSyncアーキテクチャ検討_20261215.md`: アーキテクチャ
 - `docs/plan/CognateSync開発報告書_20261220.md`: 開発報告
-- `docs/plan/CognateSync利用ガイド_20261220.md`: 利用ガイド
+- `docs/plan/CognateSync利用ガイド_20261226.md`: 利用ガイド
 - `docs/m3/execution_record.md`: M3 実行記録
 - `docs/m3/realistic_e2e_report.md`: realistic 試験
 - `docs/m3/poker_cognatesync_report.md`: ポーカー実装

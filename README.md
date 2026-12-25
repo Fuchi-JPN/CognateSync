@@ -167,7 +167,7 @@ cognatesync package
 cognatesync serve    # http://127.0.0.1:8000
 ```
 
-詳細な手順は [利用ガイド](docs/plan/CognateSync利用ガイド_20261220.md) を参照してください。
+詳細な手順は [利用ガイド](docs/plan/CognateSync利用ガイド_20261226.md) を参照してください。
 
 ### 実例: 日英ポーカーゲーム
 
@@ -188,8 +188,8 @@ cognatesync serve    # http://127.0.0.1:8000
 
 | 文書 | 内容 |
 |---|---|
-| [詳細仕様書](docs/plan/CognateSync詳細仕様書_20261220.md) / [English](docs/plan/CognateSync_Detailed_Specification_20261220.md) | 実装ベースの詳細仕様(設定、資産、抽出、監査、翻訳、ミラー、V0〜V8、CLI、サーバー、MCP) |
-| [利用ガイド](docs/plan/CognateSync利用ガイド_20261220.md) / [English](docs/plan/CognateSync_Usage_Guide_20261220.md) | Linux サーバーでのセットアップ、AI エージェント + MCP、Web 管理画面、検証・デプロイの手順 |
+| [詳細仕様書](docs/plan/CognateSync詳細仕様書_20261226.md) / [English](docs/plan/CognateSync_Detailed_Specification_20261220.md) | 実装ベースの詳細仕様(設定、資産、抽出、監査、翻訳、ミラー、V0〜V8、CLI、サーバー、MCP) |
+| [利用ガイド](docs/plan/CognateSync利用ガイド_20261226.md) / [English](docs/plan/CognateSync_Usage_Guide_20261220.md) | Linux サーバーでのセットアップ、AI エージェント + MCP、Web 管理画面、検証・デプロイの手順 |
 | [開発報告書](docs/plan/CognateSync開発報告書_20261220.md) / [English](docs/plan/CognateSync_Development_Report_20261220.md) | 開発の経緯、実装、実験結果、不具合対応、今後の予定 |
 | [仕様案 v0.4](docs/plan/CognateSync仕様案_20261220.md) / [English](docs/plan/CognateSync_Specification_Draft_20261220.md) | 設計仕様 |
 | [アーキテクチャ検討](docs/plan/CognateSyncアーキテクチャ検討_20261215.md) / [English](docs/plan/CognateSync_Architecture_Study_20261215.md) | アーキテクチャの検討内容 |
@@ -396,7 +396,7 @@ cognatesync package
 cognatesync serve    # http://127.0.0.1:8000
 ```
 
-See the [usage guide](docs/plan/CognateSync利用ガイド_20261220.md) for details.
+See the [usage guide](docs/plan/CognateSync利用ガイド_20261226.md) for details.
 
 ### Example: English and Japanese Poker Game
 
@@ -417,8 +417,8 @@ A walkthrough with screenshots: from a Japanese specification, implement in Engl
 
 | Document | Description |
 |---|---|
-| [Detailed Specification](docs/plan/CognateSync_Detailed_Specification_20261220.md) / [Japanese](docs/plan/CognateSync詳細仕様書_20261220.md) | Implementation-based specification (configuration, assets, extraction, audit, translation, mirror, V0–V8, CLI, server, MCP) |
-| [Usage Guide](docs/plan/CognateSync_Usage_Guide_20261220.md) / [Japanese](docs/plan/CognateSync利用ガイド_20261220.md) | Setup on a Linux server, AI agent + MCP, web management console, verification and deployment |
+| [Detailed Specification](docs/plan/CognateSync_Detailed_Specification_20261220.md) / [Japanese](docs/plan/CognateSync詳細仕様書_20261226.md) | Implementation-based specification (configuration, assets, extraction, audit, translation, mirror, V0–V8, CLI, server, MCP) |
+| [Usage Guide](docs/plan/CognateSync_Usage_Guide_20261220.md) / [Japanese](docs/plan/CognateSync利用ガイド_20261226.md) | Setup on a Linux server, AI agent + MCP, web management console, verification and deployment |
 | [Development Report](docs/plan/CognateSync_Development_Report_20261220.md) / [Japanese](docs/plan/CognateSync開発報告書_20261220.md) | Development history, implementation, experimental results, fixes, and future plans |
 | [Proposal v0.4](docs/plan/CognateSync_Specification_Draft_20261220.md) / [Japanese](docs/plan/CognateSync仕様案_20261220.md) | Design specification |
 | [Architecture Study](docs/plan/CognateSync_Architecture_Study_20261215.md) / [Japanese](docs/plan/CognateSyncアーキテクチャ検討_20261215.md) | Architecture study |

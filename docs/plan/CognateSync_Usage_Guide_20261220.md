@@ -1,6 +1,6 @@
 # CognateSync Usage Guide
 
-> English translation of the Japanese original: [CognateSync利用ガイド_20261220.md](CognateSync利用ガイド_20261220.md).
+> English translation of the Japanese original: [CognateSync利用ガイド_20261226.md](CognateSync利用ガイド_20261226.md).
 
 - **Version**: 2026-12-20
 - **Audience**: People who want to use CognateSync on a Linux server and build an application with a general-purpose AI coding agent and the web management console (Japanese)

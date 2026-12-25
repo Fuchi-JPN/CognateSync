@@ -3,7 +3,7 @@
 - **版**: 2026-12-20
 - **対象**: CognateSync 0.1.0(2026-12-20 時点の実装)
 - **位置づけ**: 現在より大規模・多様なソースコードを扱うための改善提案、PR 分割、受け入れ基準、ベンチマーク条件を定義する設計メモ
-- **関連文書**: [詳細仕様書](./CognateSync詳細仕様書_20261220.md)、[開発報告書](./CognateSync開発報告書_20261220.md)、[利用ガイド](./CognateSync利用ガイド_20261220.md)
+- **関連文書**: [詳細仕様書](./CognateSync詳細仕様書_20261226.md)、[開発報告書](./CognateSync開発報告書_20261220.md)、[利用ガイド](./CognateSync利用ガイド_20261226.md)
 
 ---
 
@@ -115,7 +115,7 @@ CLI、FastAPI サーバー、Web 管理画面、MCP サーバーは同一 core �
 
 ### 1.3 既知の制約との関係
 
-[詳細仕様書](./CognateSync詳細仕様書_20261220.md) の「19. Constraints and Known Limitations」には、次のような既知の制約がすでに記載されている。
+[詳細仕様書](./CognateSync詳細仕様書_20261226.md) の「19. Constraints and Known Limitations」には、次のような既知の制約がすでに記載されている。
 
 - reference stack は `python-flask` と `node-express` のみ
 - `<script>` は unsupported
