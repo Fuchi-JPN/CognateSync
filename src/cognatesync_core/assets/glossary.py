@@ -14,7 +14,24 @@ from cognatesync_core.workspace import Workspace
 def load_glossary(workspace: Workspace) -> Glossary:
     with workspace.glossary_path.open(encoding="utf-8") as handle:
         data = yaml.safe_load(handle)
-    return Glossary.model_validate(data)
+    glossary = Glossary.model_validate(data)
+    shared_path = workspace.shared_glossary_path
+    if (
+        shared_path is None
+        or not shared_path.is_file()
+        or shared_path.resolve() == workspace.glossary_path.resolve()
+    ):
+        return glossary
+    with shared_path.open(encoding="utf-8") as handle:
+        shared_data = yaml.safe_load(handle)
+    shared = Glossary.model_validate(shared_data)
+    seen_ids = {term.id for term in glossary.terms}
+    merged_terms = list(glossary.terms)
+    for term in shared.terms:
+        if term.id not in seen_ids:
+            merged_terms.append(term)
+            seen_ids.add(term.id)
+    return glossary.model_copy(update={"terms": merged_terms})
 
 
 def write_glossary(workspace: Workspace, glossary: Glossary) -> None:

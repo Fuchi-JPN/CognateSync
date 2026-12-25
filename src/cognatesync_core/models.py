@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import PurePosixPath
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -352,6 +354,106 @@ class Config(StrictModel):
         if not is_valid_id("project", value):
             raise ValueError("project_id must be proj_<ULID26>")
         return value
+
+
+_PROJECT_NAME_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
+
+
+def _validate_manifest_path(value: str, label: str) -> str:
+    normalized = value.replace("\\", "/").strip()
+    path = PurePosixPath(normalized)
+    if (
+        not normalized
+        or path.is_absolute()
+        or ".." in path.parts
+        or not path.parts
+    ):
+        raise ValueError(f"{label} must be a relative path inside the monorepo")
+    return path.as_posix().rstrip("/")
+
+
+class ProjectSpec(StrictModel):
+    name: str
+    path: str
+    depends_on: list[str] = Field(default_factory=list)
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        if not _PROJECT_NAME_RE.match(value):
+            raise ValueError(
+                "project name must start with a lowercase letter and contain "
+                "only lowercase letters, digits, '_' or '-'"
+            )
+        return value
+
+    @field_validator("path")
+    @classmethod
+    def _validate_path(cls, value: str) -> str:
+        return _validate_manifest_path(value, "project path")
+
+    @field_validator("depends_on")
+    @classmethod
+    def _validate_depends(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("duplicate project dependency")
+        for dependency in value:
+            if not _PROJECT_NAME_RE.match(dependency):
+                raise ValueError(f"invalid dependency name: {dependency!r}")
+        return value
+
+
+class ProjectsManifest(StrictModel):
+    schema_version: int = 1
+    shared_glossary: str | None = ".cognatesync/glossary.yaml"
+    projects: list[ProjectSpec] = Field(default_factory=list)
+
+    @field_validator("shared_glossary")
+    @classmethod
+    def _validate_shared_glossary(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _validate_manifest_path(value, "shared_glossary")
+
+    @model_validator(mode="after")
+    def _validate_projects(self) -> ProjectsManifest:
+        if not self.projects:
+            raise ValueError("projects must not be empty")
+        names = [project.name for project in self.projects]
+        if len(names) != len(set(names)):
+            raise ValueError("duplicate project name")
+        paths = sorted(project.path for project in self.projects)
+        for left, right in zip(paths, paths[1:], strict=False):
+            if right == left or right.startswith(left + "/"):
+                raise ValueError("project paths must not overlap")
+        name_set = set(names)
+        graph: dict[str, list[str]] = {}
+        for project in self.projects:
+            for dependency in project.depends_on:
+                if dependency == project.name:
+                    raise ValueError(f"project {project.name!r} cannot depend on itself")
+                if dependency not in name_set:
+                    raise ValueError(
+                        f"project {project.name!r} depends on unknown project "
+                        f"{dependency!r}"
+                    )
+            graph[project.name] = project.depends_on
+        states: dict[str, int] = {}
+
+        def visit(name: str) -> None:
+            state = states.get(name, 0)
+            if state == 1:
+                raise ValueError("dependency cycle detected")
+            if state == 2:
+                return
+            states[name] = 1
+            for dependency in graph[name]:
+                visit(dependency)
+            states[name] = 2
+
+        for name in graph:
+            visit(name)
+        return self
 
 
 class Violation(StrictModel):
