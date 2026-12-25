@@ -216,4 +216,17 @@ from the manifest graph, and reruns only the impacted package. The targets
 are package-level execution for both packages and a faster incremental run
 that selects only `web`.
 
+## PR-16 multi-worker server jobs
+
+```sh
+python benchmarks/bench_server_jobs.py \
+  --json-out benchmarks/results/2026-12-20/pr-16.json
+```
+
+The script starts a local stub translation endpoint and builds four
+workspaces, one mirror job per workspace. It runs the four jobs with one
+worker (sequential) and with four workers (parallel), checking job statuses,
+metrics output, and wall-time speedup. The targets are four successful jobs,
+parallel speedup of at least 2x, and job metrics output.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.
