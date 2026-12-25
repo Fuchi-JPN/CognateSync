@@ -284,7 +284,7 @@ Hashes:
 `MessageEntry`:
 - `key`: message key (required)
 - `text`: str (required)
-- `placeholders`: list[str] (default `[]`). Must match the set of `{name}` extracted from `text`, or validation fails
+- `placeholders`: list[str] (default `[]`). Must match the set of `{name}` and ICU arguments (`{count, plural, ...}`) extracted from `text`, or validation fails
 - `status`: `draft` / `approved` / `review-required` (default `draft`)
 
 `messages_hash` is the SHA-256 of the canonical JSON.
@@ -355,6 +355,20 @@ Report files (`.cognatesync/reports/`):
 - `.gitignore` and `scan.include` are not applied (for compatibility with existing manifests)
 - For each file, feed "relative path (UTF-8) + NUL + content + NUL" into SHA-256
 - The result is `sha256:<hex>`
+
+### 5.10 i18n Format Interoperability
+
+- Supported formats: `gettext` (`.po`), `arb` (Flutter ARB), `xliff` (1.2 / 2.0), `i18next` (nested or flat JSON), `android` (`strings.xml`), and `ios` (`.strings`)
+- Format names accept aliases (`po`, `xlf`, `i18next-json`, `strings-xml`, `apple-strings`, etc.); formats can also be detected from file names
+- Imported keys are normalized to valid message keys (`inventory_title` -> `inventory.title`, camelCase splits into segments, single segments receive an `import.` prefix); duplicate keys after normalization are rejected
+- Import computes `placeholders` (including ICU arguments) and merges entries into the language's YAML catalog:
+  - Existing keys absent from the import are retained
+  - New keys are appended with the requested `--status`
+  - Existing keys whose text changed are updated (with the requested status); identical entries keep their status
+  - `ImportSummary` reports `imported` / `added` / `updated` / `unchanged` / `retained`
+- `import_catalog` / `export_catalog` and `cognatesync i18n import|export` read and write UTF-8 files
+- When `--language` is omitted, the language is read from ARB `@@locale`, XLIFF `target-language` / `trgLang`, or gettext `Language:`; otherwise `source_lang` is used
+- ICU MessageFormat arguments are extracted as placeholders and treated as protected tokens (`icu:<name>`) alongside `{name}`, Jinja placeholders, and backtick code spans
 
 ---
 
@@ -932,6 +946,8 @@ Required 11 headings:
 | `glossary add-message` | `--key`, `--text`, `--status`, `--json` | Add a message to the source catalog (error if the key exists) |
 | `glossary list` | `--json` | List terms and source messages |
 | `glossary extract` | `--json` | Report used / unresolved / unused / dynamic keys |
+| `i18n import` | `--format`, `--input`, `--language`, `--status`, `--json` | Import an external i18n file and merge it into the YAML catalog |
+| `i18n export` | `--format`, `--output`, `--language`, `--json` | Export a YAML message catalog to an external i18n format |
 | `status` | `--json` | Settings, languages, term count, message count |
 | `mirror` | `--lang`, `--out`, `--json` | Generate L2 |
 | `verify` | `--lang`, `--mirror`, `--suite predeploy|deploy|all`, `--deploy`, `--json` | Verification |

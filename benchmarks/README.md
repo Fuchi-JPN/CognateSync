@@ -187,4 +187,19 @@ text, navigates between the game and rules screens, and captures screenshots.
 The targets are successful scenarios in both languages with two or more
 screens and screenshots per language.
 
+## PR-14 i18n format interoperability
+
+```sh
+python benchmarks/bench_i18n.py \
+  --messages 1000 \
+  --runs 3 \
+  --json-out benchmarks/results/2026-12-20/pr-14.json
+```
+
+The script builds 1,000 messages (including ICU plurals and placeholders),
+then measures export and import time for gettext `.po`, ARB, XLIFF, i18next
+JSON, Android `strings.xml`, and iOS `.strings`, verifying exact round-trip
+equality for every format. The targets are round-trip equality and practical
+per-format time (under 1 second).
+
 Results are stored as JSON under `benchmarks/results/<date>/`.
