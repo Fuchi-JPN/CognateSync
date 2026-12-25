@@ -174,4 +174,17 @@ and reassembly. The targets are a 30% or greater request reduction on the
 duplicate data, a TM hit on the duplicates, and a successful 10,000-character
 unit translation.
 
+## PR-13 scenario E2E
+
+```sh
+python benchmarks/bench_scenarios.py \
+  --json-out benchmarks/results/2026-12-20/pr-13.json
+```
+
+The script serves a synthetic two-screen poker app in English and Japanese,
+then runs a Playwright scenario that clicks controls, checks language-specific
+text, navigates between the game and rules screens, and captures screenshots.
+The targets are successful scenarios in both languages with two or more
+screens and screenshots per language.
+
 Results are stored as JSON under `benchmarks/results/<date>/`.

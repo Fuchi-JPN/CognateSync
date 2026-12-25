@@ -25,10 +25,6 @@ from cognatesync_core.extract.treesitter_typescript import (
     TSX_SUFFIXES,
     normalize_script,
 )
-from cognatesync_core.langdetect import (
-    contains_target_language,
-    script_present,
-)
 from cognatesync_core.mirror.runner import default_deploy_path, default_mirror_path
 from cognatesync_core.models import CheckResult, Manifest, VerifyReport
 from cognatesync_core.pipeline.tree import source_tree_hash
@@ -36,6 +32,10 @@ from cognatesync_core.pipeline.units import oriented_glossary
 from cognatesync_core.translate.context import protected_tokens
 from cognatesync_core.translate.engine import translation_config_hash
 from cognatesync_core.verify.context import AnalysisContext
+from cognatesync_core.verify.scenarios import (
+    page_language_errors as _page_language_errors,
+)
+from cognatesync_core.verify.scenarios import run_scenarios
 from cognatesync_core.workspace import Workspace
 
 _TRACKING_RE = re.compile(r"cognate\s*:\s*id\s*=")
@@ -380,44 +380,11 @@ def check_v5(workspace: Workspace, language: str, mirror: Path) -> CheckResult:
 
 def check_v6(workspace: Workspace, language: str, mirror: Path) -> CheckResult:
     config = load_config(workspace)
-    errors = _gui_errors(language, mirror, config, "V6(L2)")
+    errors = _gui_errors(language, mirror, config, "V6(L2)", workspace=workspace)
     details = errors or ["GUI checks passed in L2"]
     return CheckResult(
         id="V6", name="target-language GUI", passed=not errors, details=details
     )
-
-
-def _page_language_errors(
-    html: str,
-    page_lang: str | None,
-    language: str,
-    browser_config,
-) -> list[str]:
-    """Validate page content against the V6 browser expectations."""
-    errors: list[str] = []
-    for expected in browser_config.expect_text:
-        if expected not in html:
-            errors.append(f"V6 browser: expected text not found: {expected!r}")
-    if browser_config.expect_scripts:
-        for script in browser_config.expect_scripts:
-            try:
-                present = script_present(html, script)
-            except ValueError:
-                errors.append(f"V6 browser: unknown script: {script!r}")
-                continue
-            if not present:
-                errors.append(f"V6 browser: expected script not found: {script}")
-    elif not contains_target_language(html, language):
-        errors.append(
-            f"V6 browser: page contains no {language} text; configure "
-            "checks.v6_browser.expect_scripts/expect_text/lang for precision"
-        )
-    if browser_config.lang and (page_lang or "") != browser_config.lang:
-        errors.append(
-            f"V6 browser: html lang attribute is {page_lang!r}, "
-            f"expected {browser_config.lang!r}"
-        )
-    return errors
 
 
 def _browser_check(language: str, root: Path, config) -> list[str]:
@@ -493,15 +460,39 @@ def _browser_check(language: str, root: Path, config) -> list[str]:
     return errors
 
 
-def _gui_errors(language: str, root: Path, config, label: str) -> list[str]:
+def _gui_errors(
+    language: str,
+    root: Path,
+    config,
+    label: str,
+    *,
+    workspace: Workspace | None = None,
+) -> list[str]:
     errors: list[str] = []
     if config.checks.v6_commands:
         errors += _run_commands(
             config.checks.v6_commands, root, {"COGNATESYNC_LANG": language}, label
         )
-    elif config.checks.v6_browser is None:
+    elif config.checks.v6_browser is None and not config.checks.v6_scenarios:
         errors.append(f"{label}: no GUI checks configured")
     errors += _browser_check(language, root, config)
+    if config.checks.v6_scenarios:
+        browser_config = config.checks.v6_browser
+        errors += run_scenarios(
+            workspace_root=workspace.root if workspace is not None else root,
+            root=root,
+            language=language,
+            scenarios=config.checks.v6_scenarios,
+            fallback_command=browser_config.command if browser_config else None,
+            fallback_url=browser_config.url if browser_config else None,
+            fallback_timeout_seconds=(
+                browser_config.timeout_seconds if browser_config else 30.0
+            ),
+            fallback_executable_path=(
+                browser_config.executable_path if browser_config else None
+            ),
+            label=label,
+        )
     return errors
 
 
@@ -554,7 +545,9 @@ def check_v7(workspace: Workspace, language: str, deploy: Path) -> CheckResult:
     errors += _run_commands(
         config.checks.v5_commands, deploy, {"COGNATESYNC_LANG": language}, "V7(L3)"
     )
-    errors += _gui_errors(language, deploy, config, "V7(L3-GUI)")
+    errors += _gui_errors(
+        language, deploy, config, "V7(L3-GUI)", workspace=workspace
+    )
     details = errors or ["L3 verified"]
     return CheckResult(id="V7", name="deployment integrity", passed=not errors, details=details)
 

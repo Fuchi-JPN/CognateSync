@@ -181,6 +181,7 @@ L3 (deployment):
 | `checks.v5_commands` | list[str] | `[]` | Build and test commands |
 | `checks.v6_commands` | list[str] | `[]` | GUI test commands |
 | `checks.v6_browser` | object \| null | `null` | Real-browser check |
+| `checks.v6_scenarios` | list[object] | `[]` | Declarative Playwright E2E scenarios (URL, actions, assertions, screenshots) |
 | `scan.include` | list[str] | `[]` | Gitignore-style patterns to include in scanning (empty means all) |
 | `scan.exclude` | list[str] | `[]` | Gitignore-style patterns to exclude from scanning |
 | `scan.respect_gitignore` | bool | `true` | Honor `.gitignore` files |
@@ -199,6 +200,41 @@ Fields of `checks.v6_browser`:
 | `lang` | str \| null | `null` | Expected value of the `<html lang>` attribute |
 | `timeout_seconds` | float | `30.0` | Timeout for startup wait and page load |
 | `executable_path` | str \| null | `null` | Chromium executable (optional) |
+
+Fields of each `checks.v6_scenarios` entry:
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `name` | str | — | Unique scenario name (required) |
+| `url` | str \| null | `null` | Start URL (absolute, or relative to `checks.v6_browser.url`); falls back to `checks.v6_browser.url` |
+| `command` | str \| null | `null` | Server startup command; falls back to `checks.v6_browser.command`. If neither is set, the URL must already be reachable |
+| `steps` | list[object] | `[]` | Ordered actions (see below) |
+| `expect_text` | list[str] | `[]` | Strings that must appear in the final page HTML (all languages) |
+| `expect_scripts` | list[str] | `[]` | Unicode scripts (§7.4) that must appear in the final page HTML (all languages) |
+| `lang` | str \| null | `null` | Expected `<html lang>` value (all languages) |
+| `languages` | dict[str, object] | `{}` | Per-language expectations `{expect_text, expect_scripts, lang}`, appended to the base fields for that language |
+| `timeout_seconds` | float \| null | `null` | Scenario timeout (falls back to `checks.v6_browser.timeout_seconds`, default 30) |
+| `retries` | int | `0` | Extra attempts after a failed attempt (≥ 0) |
+| `executable_path` | str \| null | `null` | Chromium executable (falls back to `checks.v6_browser.executable_path`) |
+| `screenshot_on_failure` | bool | `true` | Save `failure-step-<n>.png` when a step fails |
+
+Scenario step actions:
+
+| `action` | Required fields | Behavior |
+|---|---|---|
+| `goto` | `url` | Navigate to the URL; relative URLs resolve against the scenario URL |
+| `click` | `selector` | Click an element |
+| `fill` | `selector`, `value` | Fill an input |
+| `select` | `selector`, `value` | Select an option |
+| `press` | `value` (`selector` optional) | Press a key on the element or page |
+| `wait_for` | `selector` | Wait until the element is visible |
+| `assert_text` | `text` or `text_by_lang` (`selector` optional) | Check the expected substring in the element's (or body's) inner text; `text_by_lang[language]` overrides `text` |
+| `assert_visible` | `selector` | Wait for the element to become visible |
+| `assert_url` | `value` | Check the substring appears in the current URL |
+| `assert_script` | `text` or `text_by_lang` | Check the Unicode script in the page HTML (`script_present`) |
+| `screenshot` | `path` | Save a full-page screenshot |
+
+Every step also accepts `timeout_seconds` (overrides the scenario timeout). Language-specific assertion text uses `text_by_lang`. Screenshots are written under `<L1 workspace>/.cognatesync/scenarios/<language>/<scenario-name>/`; absolute paths and paths escaping that directory are rejected. A scenario opens its URL first, runs its steps in order, then checks the final page against the language expectations.
 
 Keys used in `translation.params`:
 - `mode`: `plain` (default) or `plamo_chat_template`
@@ -699,10 +735,11 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
 
 ### V6: Target-language GUI (`target-language GUI`)
 
-- `_gui_errors(language, mirror, config, "V6(L2)")`:
+- `_gui_errors(language, mirror, config, "V6(L2)", workspace=workspace)`:
   - If `v6_commands` is present, run it (`COGNATESYNC_LANG=language`)
-  - If neither `v6_commands` nor `v6_browser` is present, fail
+  - If none of `v6_commands`, `v6_browser`, or `v6_scenarios` is present, fail
   - If `v6_browser` is present, perform a real browser check
+  - If `v6_scenarios` is present, run each configured scenario
 - Browser check:
   - Start the server command in the shell (cwd = mirror, `COGNATESYNC_LANG` set)
   - Poll for up to `timeout_seconds` until the URL responds (<500)
@@ -712,6 +749,14 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
   - Otherwise auto-detect with `contains_target_language(html, lang)`: ja is signaled by Han, Hiragana, or Katakana; ko by Hangul; Latin-script languages (fr, etc.) by non-ASCII Latin letters
   - If `lang` is set, the `<html lang>` attribute (`document.documentElement.lang`) must match
   - On exit, send SIGTERM to the server's process group (kill if necessary)
+- Scenario runner (`checks.v6_scenarios`):
+  - Resolve the start URL, server command, timeout, and browser executable from the scenario, falling back to `v6_browser`
+  - Start the server command (if any) in the scenario root directory, wait for the URL, then launch headless Playwright Chromium
+  - Open the start URL once, execute `steps` in order (each step has its own timeout), and take screenshots on `screenshot` steps
+  - After the steps, validate `expect_text`, `expect_scripts`, and `lang` (base fields plus the current language's `languages` entry)
+  - On failure, report the scenario name, step number, action, and error detail; capture `failure-step-<n>.png` when `screenshot_on_failure` is enabled
+  - Retry a failed scenario up to `1 + retries` attempts
+  - Existing project E2E tests remain usable through `v6_commands` and run alongside scenarios
 
 ### V7: Deployment integrity (`deployment integrity`)
 
@@ -723,7 +768,7 @@ SQL keywords: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER / WITH /
   - `checks` includes V0–V6
 - If `checks.setup_commands` is non-empty, run it in L3 before V5 (`COGNATESYNC_LANG=language`, `COGNATESYNC_SOURCE_ROOT=<L1 root>`)
 - Run `v5_commands` in L3 (`COGNATESYNC_LANG=language`)
-- Run GUI checks (`v6_commands` / `v6_browser`) in L3
+- Run GUI checks (`v6_commands` / `v6_browser` / `v6_scenarios`) in L3 (scenario screenshots use the L1 workspace as their root)
 
 ### V8: Provenance and reproducibility (`provenance and reproducibility`)
 
@@ -1066,7 +1111,7 @@ Structure of `make_result`:
 - **Python/TS natural language judgment**: single-word strings are not detected (heuristic). Templates are detected strictly
 - **Translation engine**: OpenAI-compatible API only. Supports `plamo_chat_template` for PLaMo 3 Translate
 - **Template t() keys**: detects static keys (quoted string first argument, including with kwargs) and dynamic keys. Complex expressions in templates are out of scope
-- **V6 browser check**: only CJK presence and `expect_text`. E2E with operations must be added to `v6_commands`
+- **V6 browser check**: `v6_browser` is a smoke check for target-language text and `expect_text`. Use `v6_scenarios` for declarative multi-screen/action Playwright E2E, or add existing E2E tests to `v6_commands`
 - **Web screen**: no authentication; cannot edit config / terms / catalogs, run spec, or cancel jobs
 - **Server**: 1 workspace, 1 worker. Jobs accumulate in the queue
 - **Human review**: translation approval is not enforced automatically (`review-required` fails V1)
@@ -1128,6 +1173,30 @@ checks:
     expect_text: []
     timeout_seconds: 30
     executable_path: /usr/bin/google-chrome
+  v6_scenarios:
+    - name: poker-flow
+      url: http://127.0.0.1:5055/
+      timeout_seconds: 30
+      steps:
+        - action: click
+          selector: '[data-testid="button-hint"]'
+        - action: assert_text
+          selector: '[data-testid="hint"]'
+          text_by_lang:
+            en: "Your win rate is about"
+            ja: "あなたの勝率は約"
+        - action: goto
+          url: /rules
+        - action: screenshot
+          path: rules.png
+      languages:
+        en:
+          expect_text: ["Poker rules"]
+          expect_scripts: ["Latin"]
+          lang: en
+        ja:
+          expect_text: ["ポーカーのルール"]
+          expect_scripts: ["Katakana"]
 ```
 
 ### 20.2 Example manifest

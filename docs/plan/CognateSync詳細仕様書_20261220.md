@@ -179,6 +179,7 @@ L3(デプロイ):
 | `checks.v5_commands` | list[str] | `[]` | ビルド・テストコマンド |
 | `checks.v6_commands` | list[str] | `[]` | GUI テストコマンド |
 | `checks.v6_browser` | object \| null | `null` | 実ブラウザチェック |
+| `checks.v6_scenarios` | list[object] | `[]` | 宣言的な Playwright E2E シナリオ(URL、操作、アサーション、スクリーンショット) |
 | `scan.include` | list[str] | `[]` | 走査対象に含める gitignore 形式のパターン(空なら全対象) |
 | `scan.exclude` | list[str] | `[]` | 走査対象から除外する gitignore 形式のパターン |
 | `scan.respect_gitignore` | bool | `true` | `.gitignore` を尊重する |
@@ -197,6 +198,41 @@ L3(デプロイ):
 | `lang` | str \| null | `null` | `<html lang>` 属性に期待する値 |
 | `timeout_seconds` | float | `30.0` | 起動待ち・ページ読み込みのタイムアウト |
 | `executable_path` | str \| null | `null` | Chromium の実行ファイル(任意) |
+
+`checks.v6_scenarios` の各要素のフィールド:
+
+| フィールド | 型 | 既定値 | 説明 |
+|---|---|---|---|
+| `name` | str | — | シナリオ名(一意、必須) |
+| `url` | str \| null | `null` | 開始 URL(絶対 URL、または `checks.v6_browser.url` に対する相対 URL)。省略時は `checks.v6_browser.url` |
+| `command` | str \| null | `null` | サーバー起動コマンド。省略時は `checks.v6_browser.command`。どちらもなければ URL が既に到達可能であること |
+| `steps` | list[object] | `[]` | 実行する操作の一覧(下表) |
+| `expect_text` | list[str] | `[]` | 最終ページの HTML に含まれるべき文字列(全言語共通) |
+| `expect_scripts` | list[str] | `[]` | 最終ページの HTML に含まれるべき Unicode スクリプト(§7.4、全言語共通) |
+| `lang` | str \| null | `null` | 期待する `<html lang>` の値(全言語共通) |
+| `languages` | dict[str, object] | `{}` | 言語別の期待値 `{expect_text, expect_scripts, lang}`。基本フィールドに追加される |
+| `timeout_seconds` | float \| null | `null` | シナリオのタイムアウト(省略時は `checks.v6_browser.timeout_seconds`、既定 30 秒) |
+| `retries` | int | `0` | 失敗後の追加試行回数(0 以上) |
+| `executable_path` | str \| null | `null` | Chromium の実行ファイル(省略時は `checks.v6_browser.executable_path`) |
+| `screenshot_on_failure` | bool | `true` | ステップ失敗時に `failure-step-<n>.png` を保存する |
+
+シナリオステップのアクション:
+
+| `action` | 必須フィールド | 動作 |
+|---|---|---|
+| `goto` | `url` | URL へ移動する。相対 URL はシナリオの URL を基準に解決する |
+| `click` | `selector` | 要素をクリックする |
+| `fill` | `selector`、`value` | 入力欄に値を入力する |
+| `select` | `selector`、`value` | 選択肢を選ぶ |
+| `press` | `value`(`selector` 任意) | 要素またはページでキーを押す |
+| `wait_for` | `selector` | 要素が表示されるまで待つ |
+| `assert_text` | `text` または `text_by_lang`(`selector` 任意) | 要素(省略時は body)の内部テキストに期待文字列が含まれることを確認する。`text_by_lang[language]` は `text` より優先 |
+| `assert_visible` | `selector` | 要素が表示されることを確認する |
+| `assert_url` | `value` | 現在の URL に部分文字列が含まれることを確認する |
+| `assert_script` | `text` または `text_by_lang` | ページ HTML に指定スクリプトが含まれることを確認する(`script_present`) |
+| `screenshot` | `path` | ページ全体のスクリーンショットを保存する |
+
+各ステップは `timeout_seconds` を受け付け、シナリオのタイムアウトを上書きする。言語別のアサーション文字列には `text_by_lang` を使う。スクリーンショットは `<L1 ワークスペース>/.cognatesync/scenarios/<language>/<scenario-name>/` に保存され、絶対パスやディレクトリ外へ出るパスは拒否される。シナリオは開始 URL を開いた後、ステップを順に実行し、最後にページ全体を言語別の期待値で検証する。
 
 `translation.params` で使われるキー:
 - `mode`: `plain`(既定)または `plamo_chat_template`
@@ -697,10 +733,11 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 
 ### V6: 対象言語 GUI(`target-language GUI`)
 
-- `_gui_errors(language, mirror, config, "V6(L2)")`:
+- `_gui_errors(language, mirror, config, "V6(L2)", workspace=workspace)`:
   - `v6_commands` があれば実行(`COGNATESYNC_LANG=language`)
-  - `v6_commands` がなく `v6_browser` もなければ失敗
+  - `v6_commands`、`v6_browser`、`v6_scenarios` のいずれもなければ失敗
   - `v6_browser` があれば実ブラウザチェック
+  - `v6_scenarios` があれば各シナリオを実行
 - ブラウザチェック:
   - サーバーコマンドをシェルで起動(cwd = ミラー、`COGNATESYNC_LANG` 設定)
   - URL が応答(<500)するまで `timeout_seconds` の間ポーリング
@@ -710,6 +747,14 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
   - なければ自動判定: `contains_target_language(html, lang)`。ja は漢字・ひらがな・カタカナ、ko はハングル、ラテン言語(fr など)は非 ASCII ラテン字母を信号とする
   - `lang` があれば `<html lang>` 属性(`document.documentElement.lang`)が一致すること
   - 終了時にサーバーのプロセスグループを SIGTERM(必要なら kill)
+- シナリオランナー(`checks.v6_scenarios`):
+  - 開始 URL、サーバーコマンド、タイムアウト、ブラウザ実行ファイルをシナリオから解決し、なければ `v6_browser` にフォールバックする
+  - サーバーコマンドがあればシナリオのルートディレクトリで起動し、URL が応答するまで待ってからヘッドレスの Playwright Chromium を起動する
+  - 開始 URL を一度開き、`steps` を順に実行する(各ステップは独自のタイムアウトを持つ)。`screenshot` ステップでスクリーンショットを保存する
+  - 全ステップ実行後、`expect_text`、`expect_scripts`、`lang`(基本フィールドと、対象言語の `languages` エントリ)を検証する
+  - 失敗時はシナリオ名、ステップ番号、アクション、エラー詳細を報告する。`screenshot_on_failure` が有効なら `failure-step-<n>.png` も保存する
+  - 失敗したシナリオは `1 + retries` 回まで再試行する
+  - 既存のプロジェクト E2E テストは `v6_commands` から引き続き利用でき、シナリオと併用できる
 
 ### V7: デプロイ整合(`deployment integrity`)
 
@@ -721,7 +766,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
   - `checks` に V0〜V6 が含まれる
 - `checks.setup_commands` が非空なら、L3 で V5 の前に実行する(`COGNATESYNC_LANG=language`、`COGNATESYNC_SOURCE_ROOT=<L1 root>`)
 - L3 で `v5_commands` を実行(`COGNATESYNC_LANG=language`)
-- L3 で GUI チェック(`v6_commands` / `v6_browser`)を実行
+- L3 で GUI チェック(`v6_commands` / `v6_browser` / `v6_scenarios`)を実行(シナリオのスクリーンショットの保存先は L1 ワークスペース)
 
 ### V8: 来歴(`provenance and reproducibility`)
 
@@ -1064,7 +1109,7 @@ SQL キーワード: SELECT / INSERT / UPDATE / DELETE / CREATE / DROP / ALTER /
 - **Python/TS の自然言語判定**: 1 語だけの文字列は検出しない(ヒューリスティック)。テンプレートは strict で検出
 - **翻訳エンジン**: OpenAI 互換 API のみ。PLaMo 3 Translate 向けの `plamo_chat_template` に対応
 - **テンプレートの t() キー**: 静的キー(クォート文字列の第 1 引数、kwargs 付き含む)と動的キーを検出。テンプレート内の複雑な式は対象外
-- **V6 のブラウザチェック**: CJK の存在と `expect_text` のみ。操作を伴う E2E は `v6_commands` に追加する必要がある
+- **V6 のブラウザチェック**: `v6_browser` は対象言語のテキストと `expect_text` を確認するスモークチェック。複数画面・操作を伴う宣言的な Playwright E2E は `v6_scenarios` を使う。既存の E2E テストは `v6_commands` で実行できる
 - **Web 画面**: 認証なし、config / 用語 / カタログの編集・spec 実行・ジョブキャンセルは不可
 - **サーバー**: 1 ワークスペース・1 ワーカー。ジョブはキューに蓄積
 - **人間レビュー**: 翻訳の承認は自動では強制されない(`review-required` は V1 で失敗)
@@ -1126,6 +1171,30 @@ checks:
     expect_text: []
     timeout_seconds: 30
     executable_path: /usr/bin/google-chrome
+  v6_scenarios:
+    - name: poker-flow
+      url: http://127.0.0.1:5055/
+      timeout_seconds: 30
+      steps:
+        - action: click
+          selector: '[data-testid="button-hint"]'
+        - action: assert_text
+          selector: '[data-testid="hint"]'
+          text_by_lang:
+            en: "Your win rate is about"
+            ja: "あなたの勝率は約"
+        - action: goto
+          url: /rules
+        - action: screenshot
+          path: rules.png
+      languages:
+        en:
+          expect_text: ["Poker rules"]
+          expect_scripts: ["Latin"]
+          lang: en
+        ja:
+          expect_text: ["ポーカーのルール"]
+          expect_scripts: ["Katakana"]
 ```
 
 ### 20.2 manifest の例

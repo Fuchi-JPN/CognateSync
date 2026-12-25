@@ -195,11 +195,127 @@ class BrowserCheckConfig(StrictModel):
     executable_path: str | None = None
 
 
+SCENARIO_ACTIONS = (
+    "goto",
+    "click",
+    "fill",
+    "select",
+    "press",
+    "wait_for",
+    "assert_text",
+    "assert_visible",
+    "assert_url",
+    "assert_script",
+    "screenshot",
+)
+
+
+class ScenarioStep(StrictModel):
+    action: str
+    selector: str | None = None
+    value: str | None = None
+    text: str | None = None
+    text_by_lang: dict[str, str] = Field(default_factory=dict)
+    url: str | None = None
+    path: str | None = None
+    timeout_seconds: float | None = None
+
+    @field_validator("action")
+    @classmethod
+    def _validate_action(cls, value: str) -> str:
+        if value not in SCENARIO_ACTIONS:
+            raise ValueError(f"scenario action must be one of {sorted(SCENARIO_ACTIONS)}")
+        return value
+
+    @field_validator("timeout_seconds")
+    @classmethod
+    def _validate_timeout(cls, value: float | None) -> float | None:
+        if value is not None and value <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_required_fields(self) -> ScenarioStep:
+        action = self.action
+
+        def require(field: str) -> None:
+            if getattr(self, field) in (None, "", {}):
+                raise ValueError(f"{action} requires {field}")
+
+        if action == "goto":
+            require("url")
+        elif action in ("click", "assert_visible", "wait_for"):
+            require("selector")
+        elif action in ("fill", "select"):
+            require("selector")
+            require("value")
+        elif action == "press":
+            require("value")
+        elif action in ("assert_text", "assert_script"):
+            if self.text is None and not self.text_by_lang:
+                raise ValueError(f"{action} requires text or text_by_lang")
+        elif action == "assert_url":
+            require("value")
+        elif action == "screenshot":
+            require("path")
+        return self
+
+
+class ScenarioLanguageExpectation(StrictModel):
+    expect_text: list[str] = Field(default_factory=list)
+    expect_scripts: list[str] = Field(default_factory=list)
+    lang: str | None = None
+
+
+class ScenarioConfig(StrictModel):
+    name: str
+    url: str | None = None
+    command: str | None = None
+    steps: list[ScenarioStep] = Field(default_factory=list)
+    expect_text: list[str] = Field(default_factory=list)
+    expect_scripts: list[str] = Field(default_factory=list)
+    lang: str | None = None
+    languages: dict[str, ScenarioLanguageExpectation] = Field(default_factory=dict)
+    timeout_seconds: float | None = None
+    retries: int = 0
+    executable_path: str | None = None
+    screenshot_on_failure: bool = True
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("scenario name must not be empty")
+        return value
+
+    @field_validator("retries")
+    @classmethod
+    def _validate_retries(cls, value: int) -> int:
+        if value < 0:
+            raise ValueError("retries must be non-negative")
+        return value
+
+    @field_validator("timeout_seconds")
+    @classmethod
+    def _validate_timeout(cls, value: float | None) -> float | None:
+        if value is not None and value <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        return value
+
+
 class ChecksConfig(StrictModel):
     setup_commands: list[str] = Field(default_factory=list)
     v5_commands: list[str] = Field(default_factory=list)
     v6_commands: list[str] = Field(default_factory=list)
     v6_browser: BrowserCheckConfig | None = None
+    v6_scenarios: list[ScenarioConfig] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_v6_scenarios(self) -> ChecksConfig:
+        names = [scenario.name for scenario in self.v6_scenarios]
+        if len(names) != len(set(names)):
+            raise ValueError("duplicate v6 scenario name")
+        return self
 
 
 class ScanConfig(StrictModel):
