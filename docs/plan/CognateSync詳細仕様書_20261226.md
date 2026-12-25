@@ -2,7 +2,7 @@
 
 - **版**: 2026-12-26(実装ベース)
 - **対象実装**: CognateSync 0.1.0(2026-12-26 時点の最新コミット `0c579d6`、PR-13〜PR-16 反映)
-- **関連文書**: `README.md`、`docs/plan/CognateSync仕様案_20261220.md`、`docs/plan/CognateSync開発報告書_20261220.md`、`docs/plan/CognateSync利用ガイド_20261226.md`
+- **関連文書**: `README.md`、`docs/plan/CognateSync仕様案_20261220.md`、`docs/plan/CognateSync開発報告書_20261226.md`、`docs/plan/CognateSync利用ガイド_20261226.md`
 
 本書は、**現在の実装**を正として、設定・資産・抽出・監査・翻訳・ミラー・検証・パッケージ・CLI・サーバー・MCP の仕様を記述する。設計の背景や実験結果は開発報告書を参照。
 
@@ -1353,7 +1353,7 @@ checks:
 
 - `docs/plan/CognateSync仕様案_20261220.md`: 設計仕様
 - `docs/plan/CognateSyncアーキテクチャ検討_20261215.md`: アーキテクチャ
-- `docs/plan/CognateSync開発報告書_20261220.md`: 開発報告
+- `docs/plan/CognateSync開発報告書_20261226.md`: 開発報告
 - `docs/plan/CognateSync利用ガイド_20261226.md`: 利用ガイド
 - `docs/m3/execution_record.md`: M3 実行記録
 - `docs/m3/realistic_e2e_report.md`: realistic 試験

@@ -4,7 +4,7 @@
 
 - **Version**: 2026-12-20 (implementation-based)
 - **Target implementation**: CognateSync 0.1.0 (latest commit at time of writing: `9d80ecc`)
-- **Related documents**: `README.md`, `docs/plan/CognateSync仕様案_20261220.md`, `docs/plan/CognateSync開発報告書_20261220.md`, `docs/plan/CognateSync利用ガイド_20261226.md`
+- **Related documents**: `README.md`, `docs/plan/CognateSync仕様案_20261220.md`, `docs/plan/CognateSync開発報告書_20261226.md`, `docs/plan/CognateSync利用ガイド_20261226.md`
 
 This document describes the specifications of configuration, assets, extraction, audit, translation, mirror, verification, packaging, CLI, server, and MCP, taking the **current implementation** as authoritative. For design background and experiment results, refer to the Development Report.
 
@@ -1350,7 +1350,7 @@ checks:
 
 - `docs/plan/CognateSync仕様案_20261220.md`: design specification
 - `docs/plan/CognateSyncアーキテクチャ検討_20261215.md`: architecture
-- `docs/plan/CognateSync開発報告書_20261220.md`: development report
+- `docs/plan/CognateSync開発報告書_20261226.md`: development report
 - `docs/plan/CognateSync利用ガイド_20261226.md`: user guide
 - `docs/m3/execution_record.md`: M3 execution record
 - `docs/m3/realistic_e2e_report.md`: realistic trials

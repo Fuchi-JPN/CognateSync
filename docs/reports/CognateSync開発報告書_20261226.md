@@ -1,8 +1,8 @@
 # CognateSync 開発報告書
 
-- **作成日**: 2026-12-20
+- **作成日**: 2026-12-20（2026-12-26 更新）
 - **対象**: CognateSync(監査可能な多言語ソース生成基盤)の設計・実装・検証
-- **報告範囲**: M0 決定から、M1-A / M1-B / M1-C / M2 / M2 残項目 / M3 準備・実行、実用ケース(realistic)試験、P1/P2 改善、ポーカーゲーム実装まで
+- **報告範囲**: M0 決定から、M1-A / M1-B / M1-C / M2 / M2 残項目 / M3 準備・実行、実用ケース(realistic)試験、P1/P2 改善、ポーカーゲーム実装、スケール・多様化改善(PR-01〜PR-16)まで
 
 ---
 
@@ -18,7 +18,9 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
 - **実用ケース 5 本**: 5/5 が V0〜V8 合格、5/5 が Playwright E2E 合格(91 pytest テスト)
 - **P1/P2 改善**: 監査・spec の改善を実装し、35/35 ケースで回帰合格
 - **ポーカーゲーム**: 詳細仕様書を作成し、英語版・日本語版の実際に遊べるゲームを実装。V0〜V8 合格、両言語の E2E 合格
-- **テスト**: 133 passed, 1 skipped、ruff クリーン
+- **スケール・多様化改善(PR-01〜PR-16)**: 探索枝刈り、再対応付け索引、解析キャッシュ、並列翻訳・再試行・チェックポイント、依存ディレクトリ除外、混合スタック対応、アダプターレジストリ、tree-sitter TS/TSX、インラインスクリプト、言語別台帳、言語非依存検出、翻訳メモリ、シナリオ E2E、i18n 相互運用、モノレポ、マルチワーカーサーバーを実装。全 16 本のベンチマークで受け入れ基準を達成
+- **PR-13〜PR-16 の新機能**: V6/V7 の宣言的 Playwright シナリオ、6 形式の i18n import/export、共有用語集付きモノレポ、複数ワークスペース・RBAC・メトリクス対応サーバー
+- **テスト**: **285 passed, 1 skipped**、ruff クリーン
 
 ---
 
@@ -29,7 +31,7 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
 - 参照スタックは Python(Flask + Jinja2)と Node.js(Express + Nunjucks + TypeScript)
 - 完全ローカル完結(外部 SaaS 不使用)。翻訳エンジンは PLaMo 3 Translate 31B MLX-4bit(oMLX)
 
-設計の詳細は `docs/plan/CognateSync仕様案_20261220.md`、`docs/plan/CognateSyncアーキテクチャ検討_20261215.md`、`docs/plan/CognateSync_M0決定_20261219.md` を参照。
+設計の詳細は `docs/plan/CognateSync仕様案_20261220.md`、`docs/plan/CognateSyncアーキテクチャ検討_20261215.md`、`docs/plan/CognateSync_M0決定_20261219.md`、`docs/plan/CognateSync_規模拡大・多様化改善設計メモ_20261220.md` を参照。
 
 ---
 
@@ -48,6 +50,22 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
 | realistic 試験 | 5 つの実用アプリ/ゲーム、仕様書、パイプライン + Playwright E2E 結果 | `9aca0b8` |
 | P1/P2 改善 | 監査強化、spec のインラインコード保護、テスト容易性ガイダンス、`spec --prune`。回帰 35/35 | `b0bac30` |
 | ポーカー | CognateSync 仕様書、遊べる L1/L3 実装、レビュー済み日本語訳、両言語 E2E | `5213889` |
+| PR-01 | 探索枝刈り(scan include/exclude/max_file_bytes 等) | `be2ceea` |
+| PR-02 | 再対応付けの索引化 | `9b93ac8` |
+| PR-03 | 解析キャッシュと共有検証コンテキスト | `d492700` |
+| PR-04 | 翻訳の並列化・再試行・チェックポイント | `dd604c6` |
+| PR-05 | 依存ディレクトリ除外と setup フック | `99a4bc0` |
+| PR-06 | 全スタックでの JS/TS 走査とファイル別テンプレート選択 | `6538e3f` |
+| PR-07 | 抽出アダプターレジストリ | `b3ce2a7` |
+| PR-08 | tree-sitter TS/TSX 抽出アダプター | `6b2e712` |
+| PR-09 | インラインスクリプトと JSX/TSX テキスト対応 | `d8d905d` |
+| PR-10 | 言語別台帳(translations / statuses / origins) | `e79ae10` |
+| PR-11 | 言語非依存の検出・検証 | `7814462` |
+| PR-12 | 翻訳コンテキスト・長文分割・翻訳メモリ | `79688f2` |
+| PR-13 | V6/V7 への宣言的シナリオ E2E 統合 | `b13273d` |
+| PR-14 | i18n 形式の相互運用(6 形式) | `74deb44` |
+| PR-15 | モノレポ/プロジェクトグラフと共有用語集 | `d5521fa` |
+| PR-16 | マルチワーカー・複数ワークスペース・RBAC・可観測性 | `0c579d6` |
 
 ---
 
@@ -61,13 +79,15 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
 | `spec` | 日本語 Markdown を英語実装手順書へ変換。「」の UI メッセージを抽出してカタログ登録、`--terms` で用語追加、`--prune` で stale メッセージ削除 |
 | `rules` | AGENTS.md の生成・`--check`・stale 検出 |
 | `glossary` | lookup / add-term / add-message / list / extract |
+| `i18n` | import(外部 i18n ファイルを YAML カタログへマージ)/ export(6 形式: gettext / ARB / XLIFF / i18next / Android / iOS) |
+| `projects` | モノレポの list / graph / impact / audit / mirror / verify / package(パッケージ単位・変更影響選択) |
 | `audit` | 監査(--json / --fast) |
 | `gate` | precommit(fast audit)/ full(audit→mirror→verify) |
 | `mirror` | L2 ミラー生成(監査合格が前提) |
 | `verify` | V0〜V8 検証(--suite predeploy/deploy/all、--mirror、--deploy) |
 | `package` | V0〜V6 再検証合格後のみ L3 生成、manifest 出力 |
 | `report` / `status` | レポート・状態表示 |
-| `serve` | FastAPI サーバー(--host/--port/--token) |
+| `serve` | FastAPI サーバー(--host/--port/--token/--viewer-token/--operator-token/--workspace NAME=PATH/--workers/--cost-per-million-tokens) |
 | `job` | ジョブ一覧・状態 |
 | `mcp` | stdio MCP サーバー |
 
@@ -79,7 +99,8 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
 - **抽出**:
   - Python: ast + tokenize(構造パス付き)
   - Jinja2 / Nunjucks: 共通 HTML walker
-  - TypeScript: 字句スキャナ(コメント/JSDoc/文字列/t() キー)
+  - TypeScript: 字句スキャナ + tree-sitter TS/TSX アダプター(コメント/JSDoc/文字列/t() キー、JSX/TSX テキスト、インラインスクリプト)
+  - アダプターレジストリ(PR-07)、ファイル別テンプレート選択、全スタックの JS/TS 走査(PR-06〜PR-09)
 - **監査違反コード**:
   - CS-A001 ハードコード自然言語
   - CS-A002 非英語コメント/docstring
@@ -89,8 +110,8 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
   - CS-A006 AGENTS.md stale
   - CS-A101 未対応構文
 - **パイプライン**: 翻訳対象収集、5 段階再対応付け、ソースツリーハッシュ、git HEAD
-- **翻訳エンジン**: OpenAI 互換 Chat Completions アダプター(plain / plamo_chat_template、length 時 max_tokens 倍化リトライ)
-- **ミラー**: L2 生成。オーバーライド最優先、承認済み対象言語カタログも優先。コメント/docstring/メッセージ/テンプレートの翻訳反映、`locales/{lang}.json`、`.cognatesync/mirror/units.json`
+- **翻訳エンジン**: OpenAI 互換 Chat Completions アダプター(plain / plamo_chat_template、length 時 max_tokens 倍化リトライ)。並列実行(concurrency)、再試行、チェックポイント/再開、重複排除(PR-04)
+- **ミラー**: L2 生成。オーバーライド最優先、承認済み対象言語カタログも優先。コメント/docstring/メッセージ/テンプレートの翻訳反映、`locales/{lang}.json`、`.cognatesync/mirror/units.json`。言語別台帳(PR-10)
 - **検証 V0〜V8**:
   - V0 資産整合
   - V1 翻訳網羅
@@ -98,19 +119,30 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
   - V3 用語
   - V4 構造等価(Python AST/docstring 正規化、テンプレート構造、TS はコメント除去後コード一致)
   - V5 ビルド・テスト(L1/L2/L3 で `COGNATESYNC_LANG` を設定)
-  - V6 日本語 GUI(`checks.v6_commands` + 任意 `checks.v6_browser` Playwright)
+  - V6 日本語 GUI(`checks.v6_commands` + 任意 `checks.v6_browser` + `checks.v6_scenarios` の宣言的 Playwright E2E)
   - V7 L3 整合
   - V8 来歴
+- **スケール・多様化改善(PR-01〜PR-16)**:
+  - 探索枝刈りと scan 設定(include / exclude / gitignore / 既定除外 / max_file_bytes / symlink 追従)、依存ディレクトリ除外、setup フック(PR-01, PR-05)
+  - 再対応付けの索引化(PR-02)、抽出・構造・検証キャッシュと共有 `AnalysisContext`(PR-03)
+  - 翻訳コンテキスト(ファイル・シンボル・周辺行)、長文の文境界分割、翻訳メモリ(TM)(PR-04, PR-12)
+  - 言語別台帳、言語非依存のスクリプト判定(ja / ko / fr など)(PR-10, PR-11)
+  - i18n 相互運用: gettext / ARB / XLIFF / i18next / Android / iOS の parse・render、キー正規化、既存 YAML カタログへのマージ、ICU 引数の保護トークン(PR-14)
+  - モノレポ: `.cognatesync/projects.yaml`、依存グラフ、トポロジカル順、影響分析、共有用語集、パッケージ単位実行(PR-15)
+  - シナリオ E2E: 複数画面・操作・言語別アサーション・スクリーンショット・再試行(PR-13)
 - **パッケージ**: V0〜V6 再実行合格後のみ L3 生成(P7)。`.cognatesync` 除去、追跡注記除去、manifest 出力、V7〜V8 実行
 - **ゲート**: precommit = fast audit、full = audit→mirror→verify(V0〜V6)して package 可否を返す
 - **spec**: 日本語 Markdown → 英語実装手順書。必須 11 見出し、「」メッセージ抽出、用語追加、コードフェンス保持、スタック別構成/テスト規約
 
 ### 4.3 サーバー(`src/cognatesync_server`)
 
-- FastAPI + uvicorn。`/v1/health`、`/v1/project`、`/v1/assets/glossary`、`/v1/assets/messages`、`/v1/units`、`/v1/reports`、`/v1/manifest`、`/v1/jobs`(POST/GET)、`/v1/jobs/{id}`、`/v1/jobs/{id}/cancel`、OpenAPI `/docs`
-- ジョブ: `.cognatesync/jobs.db`(SQLite WAL)。種別 audit/mirror/verify/package、状態 queued/running/succeeded/failed/unsupported/review-required/canceled、idempotency_key、単一ワーカー、queued のみキャンセル
+- FastAPI + uvicorn。`/v1/health`、`/v1/workspaces`、`/v1/metrics`、`/v1/project`、`/v1/assets/glossary`、`/v1/assets/messages`、`/v1/units`、`/v1/reports`、`/v1/reports/{name}`、`/v1/manifest`、`/v1/jobs`(POST/GET)、`/v1/jobs/{id}`、`/v1/jobs/{id}/cancel`、OpenAPI `/docs`
+- ジョブ: `.cognatesync/jobs.db`(SQLite WAL)。種別 audit/mirror/verify/package、状態 queued/running/succeeded/failed/unsupported/review-required/canceled、idempotency_key、workspace / priority / progress / progress_message / cancel_requested / worker / duration_seconds(PR-16)
+- マルチワーカー(worker プール、ワークスペース別キュー、同一ワークスペースは直列・別ワークスペースは並列)、queued の即時キャンセルと running の協調キャンセル(PR-16)
+- 複数ワークスペース(`--workspace NAME=PATH`、`?workspace=`、`POST /v1/jobs` の `workspace`)、RBAC(`viewer` / `operator` / `admin`)、構造化 JSON ログ、`/v1/metrics`(HTTP・ジョブ・コスト見積もり)(PR-16)
 - Web 画面: `/`、`/web/jobs`、`/web/jobs/{id}`、`/web/units`(オーバーライド保存・承認フォーム)、`/web/assets`、`/web/reports`
 - `checks.v6_browser` の Playwright 実装
+- `checks.v6_scenarios` のシナリオ実行(操作・アサーション・言語別期待値・スクリーンショット)(PR-13)
 
 ### 4.4 MCP(`src/cognatesync_mcp`)
 
@@ -200,6 +232,31 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
 - **翻訳レビュー**: 機械翻訳の誤訳(call→通話、river→川、pot→鍋、one pair→1組 など)を 30 キー分、承認済み日本語訳で差し替え
 - 詳細: `docs/m3/poker_cognatesync_report.md`
 
+### 5.5 スケール・多様化改善(PR-01〜PR-16)のベンチマーク
+
+`benchmarks/README.md` の手順で各 PR のベンチマークを実行し、結果を `benchmarks/results/2026-12-20/pr-*.json` に保存した。**全 16 本で受け入れ基準を達成**している。
+
+| PR | 改善内容 | 実測結果(受け入れ基準) |
+|---|---|---|
+| PR-01 | 探索枝刈り | `node_modules` 20,000 ファイル環境で naive 1.8799 s → pruned 0.000237 s(基準 <0.1 s) |
+| PR-02 | 再対応付け索引 | 4,000 ユニットで naive 1.4255 s → indexed 0.0896 s(基準 <0.2 s、倍増比 <2.5) |
+| PR-03 | 解析キャッシュ | 1,000 ファイル/5,000 ユニットで no-cache 11.17 s → warm 1.56 s(7.16x、ヒット率 100%。基準 ≥2x、≥90%) |
+| PR-04 | 翻訳の並列化・再試行・再開 | 1,000 ユニット・100 ms 遅延で sequential 102.34 s → 8 並列 17.20 s(5.95x、基準 ≥4x)。再試行・再開・重複排除も成功 |
+| PR-05 | 依存コピー除外・setup フック | コピー量 42.25 MB → 53 KB(99.87% 削減、基準 ≥50%)、コピー時間 0.171 s → 0.002 s |
+| PR-06 | 混合スタック | Python-Flask に TS/Nunjucks、Node-Express に Jinja2 を追加。監査違反・未対応 0、V0〜V6 合格 |
+| PR-07 | アダプターレジストリ | 11 ファイル/78 ユニットで結果一致、registry 0.014 s vs direct 0.0136 s(1.04x、基準 ±10% 以内) |
+| PR-08 | tree-sitter TS/TSX | 40 ファイル/240 ユニットで結果一致・未対応 0、0.0204 s vs lexical 0.0116 s(1.75x、基準 2x 以内) |
+| PR-09 | インラインスクリプト・JSX/TSX | ポーカー 31 ユニットで inline-script 未対応 0、監査違反 0、mirror 12 翻訳、V4 合格、UI 文言 7/7 翻訳 |
+| PR-10 | 言語別台帳 | ja 19/19 翻訳後に fr 19/19 を追加しても ja 19/19 を保持。両言語で V1/V2/V3 合格 |
+| PR-11 | 言語非依存の検出 | ja / ko / fr を正しく検出。6.51 µs/テキスト(旧 CJK 判定 5.67 µs、1.15x、基準内) |
+| PR-12 | コンテキスト・長文・翻訳メモリ | 重複データのリクエスト 80 → 40(50% 削減、基準 ≥30%)、TM ヒット率 100%。10,000 文字ユニットを 6 チャンクに分割し成功、コンテキスト取得確認 |
+| PR-13 | シナリオ E2E | en 3.1657 s / ja 2.8738 s で両言語合格、各言語 2 画面・計 4 スクリーンショット |
+| PR-14 | i18n 相互運用 | 1,000 メッセージ × 6 形式で round-trip 全一致、最大合計 36.27 ms(基準 <1 s) |
+| PR-15 | モノレポ | 2 パッケージ full 0.6555 s → incremental 0.3518 s(46.33% 削減、`web` のみ選択)。エンジン呼び出し 30 → 1、翻訳 30 件 → 1 件(19 件再利用) |
+| PR-16 | マルチワーカー | 4 mirror ジョブ/4 ワークスペースで逐次 1.5650 s → 並列 0.6057 s(2.58x、スループット 2.56 → 6.60 jobs/s)。メトリクス出力確認 |
+
+ベンチマークは `benchmarks/bench_*.py` に再現手順を実装しており、結果は `benchmarks/results/2026-12-20/` に保存されている。
+
 ---
 
 ## 6. 発見した不具合と対応
@@ -228,11 +285,28 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
 | ポーカー `extra_messages.yaml` のインデント崩れ | YAML を修正 |
 | ポーカーの日本語用語誤訳 | 承認済み日本語訳 30 キーで差し替え |
 
+### 6.3 スケール・多様化改善で対応した課題
+
+| 課題 | 対応 |
+|---|---|
+| 大量ファイル探索で `node_modules` 等を走査して遅い | 既定除外・`scan.exclude`・`max_file_bytes` 等の枝刈り(PR-01)、依存ディレクトリのコピー除外(PR-05) |
+| 再対応付けがユニット数に対して O(N²) に劣化 | 索引化された再対応付け(PR-02) |
+| 検証・抽出の繰り返しが遅い | 抽出・構造・検証キャッシュと共有コンテキスト(PR-03) |
+| 翻訳が逐次実行で遅く、レート制限や中断に弱い | 並列実行・再試行・チェックポイント/再開・重複排除(PR-04)、長文分割と TM(PR-12) |
+| Node.js / TypeScript 混在スタックや JSX/TSX・インラインスクリプトを扱えない | ファイル別テンプレート選択、全スタック JS/TS 走査、アダプターレジストリ、tree-sitter アダプター、インラインスクリプト対応(PR-06〜PR-09) |
+| 複数言語へミラーすると既存言語の翻訳が上書きされる | 言語別台帳(PR-10) |
+| CJK 前提の言語判定・検証 | スクリプトプロファイルによる言語非依存検出(PR-11) |
+| V6 が単一画面スモーク中心で複数画面 E2E を統合できない | 宣言的な `v6_scenarios` を V6/V7 に統合(PR-13) |
+| 既存 i18n 資産と YAML カタログが相互運用できない | 6 形式の import/export、キー正規化、カタログマージ(PR-14) |
+| 複数パッケージを 1 ワークスペースとして扱えない | `projects.yaml`、依存グラフ、影響分析、共有用語集(PR-15) |
+| サーバーが単一ワーカー・単一ワークスペース・認証/観測性不足 | マルチワーカー、ワークスペース別キュー、RBAC、構造化ログ、メトリクス/コスト見積もり(PR-16) |
+
 ---
 
 ## 7. 品質指標
 
-- **テスト**: 133 passed, 1 skipped(M3 実行時点では 128 passed)
+- **テスト**: **285 passed, 1 skipped**(2026-12-26 時点。M3 実行時点では 128 passed)
+- **ベンチマーク**: PR-01〜PR-16 の 16 本すべてで受け入れ基準を達成(`benchmarks/results/2026-12-20/pr-*.json`)
 - **ruff**: クリーン
 - **翻訳エンジン**: PLaMo 3 Translate 31B MLX-4bit(oMLX、`192.0.2.20:1234`)、`temperature=0`、`max_tokens=1024`、`mode=plamo_chat_template`
 - **Docker**: `cognatesync:m2` ビルド・コンテナ動作確認済み
@@ -249,6 +323,9 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
 - **ケース成果物の保存場所**: ケース作業ディレクトリと L2/L3 成果物はリポジトリ外(`~/src/cognatesync-m3/`、`~/src/cognatesync-m3-realistic/`)にある
 - **ポーカーの規模**: ポーカー設計書の単一 HTML 実装(約 4,300 行 + 演出・学習コンテンツ)と同等規模ではなく、コアの対戦・評価器・AI・ヒント・ルール画面に絞った実装
 - **翻訳の人間レビュー**: ポーカーでは機械翻訳が不自然だった 30 キーを承認済み訳に差し替えたが、残りは機械翻訳のまま
+- **V6 シナリオ**: 複数画面・操作は `checks.v6_scenarios` で記述できるが、複雑な条件分岐や独自 JavaScript 評価は限定的
+- **i18n 相互運用**: gettext の複数形や複雑な ICU 構文はキー正規化・プレースホルダー抽出の範囲で扱う。正規化後に重複するキーはエラーになる
+- **サーバー**: 同一ワークスペースで同時に running になるジョブは最大 1 件。追加ワークスペースは `--workspace NAME=PATH` で登録する。Web 画面と `/docs` は認証なし、RBAC は `/v1` API に適用される
 
 ---
 
@@ -259,8 +336,9 @@ CognateSync は、**日本語の仕様書から英語の正本ソース(L1)を�
 3. **D12(R)の確定**(実験結果を踏まえた最終判断)
 4. **ポーカー級の追加ケース**: クライアント側 JS 主体の単一 HTML ゲーム(チュートリアル・クイズ・用語集・演出付き)
 5. **node-express スタックでの realistic ケース**
-6. **V6/V7 への E2E 統合**(`checks.e2e_commands` や `v6_browser` の操作ステップ)
+6. **E2E シナリオの拡充**(スクリーンショット比較、複数シナリオ、API 検証の標準化)
 7. **独立追試**: 別のコーディングエージェントによる L1 実装の再現性確認
+8. **Web 管理画面の認証対応**: API の RBAC に合わせた Web 画面・`/docs` の保護
 
 ---
 
@@ -298,6 +376,11 @@ python e2e/realistic_e2e.py
 # ポーカー
 python experiments/realistic_run.py --case-ids realistic-poker
 python e2e/poker_e2e.py
+
+# スケール・多様化改善のベンチマーク(各 PR のコマンドは benchmarks/README.md を参照)
+python benchmarks/bench_scenarios.py
+python benchmarks/bench_i18n.py
+python benchmarks/bench_server_jobs.py
 ```
 
 ---
@@ -313,8 +396,10 @@ python e2e/poker_e2e.py
 | realistic 仕様 | `docs/m3/specs/realistic/`(6 本)、`docs/m3/test_matrix_realistic.yaml` |
 | realistic 結果 | `docs/m3/results_realistic/`(6 件 + e2e_summary.json + poker_e2e.json)、`docs/m3/realistic_e2e_report.md`、`docs/m3/poker_cognatesync_report.md` |
 | 改善記録 | `docs/m3/p1_p2_improvements.md` |
+| 規模拡大・多様化の設計と計測 | `docs/plan/CognateSync_規模拡大・多様化改善設計メモ_20261220.md`、`benchmarks/README.md`、`benchmarks/results/2026-12-20/pr-01.json`〜`pr-16.json` |
+| 更新文書 | `docs/plan/CognateSync利用ガイド_20261226.md`、`docs/plan/CognateSync詳細仕様書_20261226.md` |
 | L1 実装 | `m3_apps/`(30 アプリ)、`realistic_apps/`(6 アプリ) |
 | 実行スクリプト | `experiments/m3_case.py`、`experiments/m3_run.py`、`experiments/m3_stats.py`、`experiments/m3_revision_scenario.py`、`experiments/realistic_run.py` |
 | E2E | `e2e/realistic_e2e.py`、`e2e/poker_e2e.py` |
 | エンジン評価 | `experiments/plamo_eval_units.yaml`、`experiments/evaluate_engine.py`、`experiments/plamo_eval_report.json`、`experiments/plamo_eval_human_review.md` |
-| 本報告書 | `docs/plan/CognateSync開発報告書_20261220.md` |
+| 本報告書 | `docs/plan/CognateSync開発報告書_20261226.md` |

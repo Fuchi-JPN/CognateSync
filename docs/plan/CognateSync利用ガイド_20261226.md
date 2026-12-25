@@ -2,7 +2,7 @@
 
 - **版**: 2026-12-26
 - **対象**: Linux サーバー上で CognateSync を使い、一般的な AI コーディングエージェントと Web 管理画面(日本語)でアプリケーションを構築したい方
-- **関連**: `README.md`、`docs/plan/CognateSync詳細仕様書_20261226.md`、`docs/plan/CognateSync仕様案_20261220.md`、`docs/plan/CognateSync開発報告書_20261220.md`
+- **関連**: `README.md`、`docs/plan/CognateSync詳細仕様書_20261226.md`、`docs/plan/CognateSync仕様案_20261220.md`、`docs/plan/CognateSync開発報告書_20261226.md`
 
 ---
 
@@ -835,7 +835,7 @@ checks:
 - `docs/plan/CognateSync詳細仕様書_20261226.md`: 詳細仕様(設定・抽出・翻訳・サーバー・CLI)
 - `docs/plan/CognateSync仕様案_20261220.md`: 仕様
 - `docs/plan/CognateSyncアーキテクチャ検討_20261215.md`: アーキテクチャ
-- `docs/plan/CognateSync開発報告書_20261220.md`: 開発報告(実験結果・不具合対応)
+- `docs/plan/CognateSync開発報告書_20261226.md`: 開発報告(実験結果・不具合対応)
 - `docs/m3/realistic_e2e_report.md`: 実用ケースの試験レポート
 - `docs/m3/poker_cognatesync_report.md`: ポーカーゲームの実装レポート
 - `docs/m3/p1_p2_improvements.md`: 監査・spec 改善の記録
