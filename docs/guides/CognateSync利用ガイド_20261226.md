@@ -1,8 +1,8 @@
 # CognateSync 利用ガイド
 
-- **版**: 2026-12-20
+- **版**: 2026-12-26
 - **対象**: Linux サーバー上で CognateSync を使い、一般的な AI コーディングエージェントと Web 管理画面(日本語)でアプリケーションを構築したい方
-- **関連**: `README.md`、`docs/plan/CognateSync仕様案_20261220.md`、`docs/plan/CognateSync開発報告書_20261220.md`
+- **関連**: `README.md`、`docs/plan/CognateSync詳細仕様書_20261226.md`、`docs/plan/CognateSync仕様案_20261220.md`、`docs/plan/CognateSync開発報告書_20261226.md`
 
 ---
 
@@ -60,11 +60,11 @@ L3: 日本語デプロイ (../<repo>-ja-deploy/) + cognatesync-manifest.json
 |---|---|---|
 | V0 | 資産整合 | スキーマ、ID、参照、メッセージカタログ、ミラーの存在 |
 | V1 | 翻訳網羅 | 全ユニットが翻訳済み、review-required なし、メッセージキー網羅 |
-| V2 | 保護トークン | `{placeholder}`、テンプレートのプレースホルダ、バッククォートのコードを保持 |
+| V2 | 保護トークン | `{placeholder}`、ICU 引数(`{count, plural, ...}`)、テンプレートのプレースホルダ、バッククォートのコードを保持 |
 | V3 | 用語集 | 原文に用語が現れたら訳文に訳語が含まれる |
 | V4 | 構造等価 | Python AST(docstring 除く)、テンプレート構造、TS/JS はコメント除去後コード一致 |
 | V5 | ビルド・テスト | 設定したコマンドが L1 と L2 で成功 |
-| V6 | 日本語 GUI | 設定した GUI チェックが L2(日本語)で成功(任意で実ブラウザ) |
+| V6 | 日本語 GUI | 設定した GUI チェック(`v6_commands` / `v6_browser` / `v6_scenarios`)が L2(日本語)で成功 |
 | V7 | デプロイ整合 | L3 に `.cognatesync` なし、追跡注記なし、manifest 有効、ビルド/テスト/GUI 成功 |
 | V8 | 来歴 | manifest のハッシュがソースツリー・用語集・台帳・エンジン設定と一致 |
 
@@ -175,11 +175,24 @@ checks:
   #   expect_text: ["..."]
   #   timeout_seconds: 30
   #   executable_path: /usr/bin/google-chrome
+  # v6_scenarios:
+  #   - name: poker-flow
+  #     steps:
+  #       - action: click
+  #         selector: '[data-testid="button-hint"]'
+  #       - action: assert_text
+  #         text_by_lang:
+  #           en: "Your win rate is about"
+  #           ja: "あなたの勝率は約"
+  #       - action: screenshot
+  #         path: hint.png
 ```
 
 - `params.mode: plamo_chat_template` は PLaMo 3 Translate 用の `chat_template_kwargs`(target_lang / source_lang / glossary / context)を送ります
 - `checks.v5_commands` は L1/L2/L3、`checks.v6_commands` は L2/L3 で `COGNATESYNC_LANG` を設定して実行されます
 - `checks.v6_browser` はサーバーを起動し、Playwright で URL を開き、日本語が含まれることと `expect_text` を確認します
+- `checks.v6_scenarios` は複数画面・操作を伴う宣言的な Playwright E2E です。`click` / `fill` / `assert_text` / `screenshot` などを順に実行し、言語別の期待値(`languages` / `text_by_lang`)で検証します(詳細は 9.3)
+- `v6_scenarios` の `url` / `command` を省略すると `checks.v6_browser` の値を使います
 
 ### 3.3 AGENTS.md を生成する
 
@@ -195,6 +208,40 @@ cognatesync rules
 ```sh
 cognatesync status
 ```
+
+### 3.5 モノレポ(複数パッケージ)を扱う
+
+1 つのリポジトリに複数の CognateSync ワークスペースを置く場合は、各パッケージを通常のワークスペースとして初期化し、リポジトリルートに `.cognatesync/projects.yaml` を置きます。
+
+```yaml
+schema_version: 1
+shared_glossary: .cognatesync/glossary.yaml
+projects:
+  - name: api
+    path: packages/api
+  - name: web
+    path: packages/web
+    depends_on: [api]
+```
+
+- 各 `path` は `.cognatesync/config.yaml` を持つ初期化済みワークスペースにします
+- `shared_glossary`(既定 `.cognatesync/glossary.yaml`)は全パッケージの用語集へマージされます。同じ用語 ID はパッケージ側が優先されます
+- パッケージ配下で `Workspace.discover()` が動く場合も共有用語集が自動で読み込まれます
+- `depends_on` をもとにトポロジカル順で処理し、変更ファイルから影響を受けるパッケージを計算できます
+
+```sh
+cognatesync projects list
+cognatesync projects graph
+cognatesync projects impact --changed-file packages/api/app/routes.py
+cognatesync projects audit --package api
+cognatesync projects mirror --changed
+cognatesync projects verify --changed --suite predeploy
+cognatesync projects package --changed
+```
+
+- `--changed` は `git diff HEAD` と未追跡ファイルから変更を検出します(`--since REF` で基準を変更可能)。`--changed-file PATH` で明示指定もできます
+- `--changed` では変更を受けたパッケージとその依存先を依存順に実行します。共有用語集や `projects.yaml` の変更は全パッケージに影響します
+- `projects audit` / `mirror` / `verify` / `package` は選択パッケージごとに実行し、1 つでも失敗すれば非ゼロ終了します
 
 ---
 
@@ -225,7 +272,7 @@ cognatesync status
 - UI に表示する文言は **「」** で囲みます(『』や“”も対象)
 - **「」は仕様全体の出現順**に `spec.message.m001`、`m002`… として登録されます
 - UI 文言以外を「」で囲むと、それもメッセージとして登録されてしまいます。**UI 文言は「メッセージ一覧」にまとめ、他の場所では「」を使わない**のがおすすめです
-- `{count}` などのプレースホルダは翻訳でも保持されます(V2 で検証)
+- `{count}` などのプレースホルダと ICU MessageFormat の引数(`{count, plural, one {# item} other {# items}}` の `count`)は翻訳でも保持されます(V2 で検証)
 - **バッククォート `` ` `` はコードとして扱われ、メッセージには抽出されません**(翻訳時も保護されます)。コード・ルート・識別子はバッククォートで書いてください
 - 日本語を含むバッククォートもメッセージにはなりません
 
@@ -275,6 +322,25 @@ cognatesync glossary add-message --key app.title --text "Task Manager"
 - 英語(ソース)カタログに追加されます。日本語は mirror が翻訳します
 - キーはドット区切りの識別子(例 `button.save`、`label.title`)
 - 使われているキー・未解決キー・未使用キーの確認: `cognatesync glossary extract`
+
+### 4.6 既存の i18n リソースを取り込む・書き出す
+
+既存プロジェクトの i18n ファイルを YAML メッセージカタログへ取り込んだり、逆に書き出したりできます。
+
+```sh
+# 取り込み(既存の YAML カタログへマージ)
+cognatesync i18n import --format arb --input messages.arb --language ja
+
+# 書き出し
+cognatesync i18n export --format xliff --language ja --output messages.xliff
+```
+
+- 対応形式: gettext(`.po`)、Flutter ARB、XLIFF 1.2/2.0、i18next JSON(ネスト/フラット)、Android `strings.xml`、iOS `.strings`
+- 形式名は `po` / `xlf` / `i18next-json` / `strings-xml` / `apple-strings` などの別名も受け付けます。`--format` を省略するとファイル名から判定します
+- `--language` を省略すると ARB の `@@locale`、XLIFF の `target-language` / `trgLang`、gettext の `Language:` から判定し、なければソース言語を使います(`--language` 推奨)
+- キーは CognateSync のドット区切り形式へ正規化されます(`inventory_title` → `inventory.title`、`appName` → `app.name`、1 語なら `import.<語>`)。正規化後に重複するキーはエラーになります
+- 取り込み時は既存カタログの未指定キーを保持し、新規キーを追加、本文が変わったキーのみ更新します。`--status`(既定 `draft`)は追加・更新したエントリに適用されます
+- `--json` で `imported` / `added` / `updated` / `unchanged` / `retained` の件数を確認できます
 
 ---
 
@@ -441,12 +507,19 @@ L1 リポジトリのルートで:
 cognatesync serve
 # 既定: http://127.0.0.1:8000
 cognatesync serve --port 8080
-cognatesync serve --port 8000 --token SECRET   # /v1 に Bearer 認証
+cognatesync serve --port 8000 --workers 4
+cognatesync serve --workspace web=../web-app --workspace admin=../admin-app
+cognatesync serve --port 8000 --token ADMIN_TOKEN \
+  --viewer-token VIEWER_TOKEN --operator-token OPERATOR_TOKEN
+cognatesync serve --cost-per-million-tokens 0.5
 ```
 
-- サーバーは **L1 ワークスペース**で起動します
+- サーバーはカレントの **L1 ワークスペース**を `default` として起動します。`--workspace NAME=PATH` で追加ワークスペースを登録できます(`NAME` は一意)
+- ジョブワーカーは `--workers`(既定 1)で複数スレッドにできます。**別ワークスペースは並列実行**され、同じワークスペース内のジョブは直列化されます
+- API 認証は RBAC に対応します: `--token`(admin)、`--viewer-token`(viewer)、`--operator-token`(operator)。環境変数は `COGNATESYNC_SERVER_TOKEN` / `COGNATESYNC_SERVER_VIEWER_TOKEN` / `COGNATESYNC_SERVER_OPERATOR_TOKEN` です
 - 画面は日本語です
-- **Web 画面自体には認証がありません**(`--token` は `/v1` API のみ)。ローカルホスト用です
+- **Web 画面自体には認証がありません**(Bearer トークンは `/v1` API のみ)。ローカルホスト用です
+- トークンを 1 つも設定しない場合、`/v1` は認証なしで開放されます(既定のローカル利用)
 
 ### 7.2 サーバーへの安全な接続(Linux サーバー運用)
 
@@ -477,10 +550,11 @@ ssh -L 8000:127.0.0.1:8000 user@linux-server
 - 概要画面のボタン、または `/web/jobs` のフォームから実行します
 - 種別: `audit` / `mirror` / `verify` / `package`
 - 言語: 通常は `ja`(空欄なら最初の対象言語)
-- 単一ワーカーで順番に実行されます
+- ワークスペースごとのキューで処理され、同一ワークスペースは 1 ジョブずつ、別ワークスペースは `--workers` の数だけ並列実行されます
+- 優先度(`priority`、既定 0、大きいほど先)と `workspace` は REST API のジョブ投入で指定できます。進捗(`progress` / `progress_message`)と `duration_seconds` はジョブ詳細で確認できます
 - 状態: `queued` / `running` / `succeeded` / `failed` / `unsupported` / `review-required` / `canceled`
 - `mirror` が review-required を返した場合は、`/web/units` で確認・承認します
-- ジョブのキャンセルは Web 画面にはありません。REST API を使います:
+- ジョブのキャンセルは Web 画面にはありません。REST API を使います(`queued` は即時キャンセル、`running` は `cancel_requested` を立てて協調チェックポイントでキャンセル):
 
 ```sh
 curl -X POST \
@@ -508,20 +582,29 @@ curl -X POST \
 ### 7.7 Web 画面でできないこと
 
 - `spec` の実行、config の編集、用語集の追加、メッセージカタログの編集、ジョブのキャンセル
-- これらは CLI(`cognatesync spec` / `glossary` / `job`)または REST API を使います
+- Web 画面のジョブ投入は既定ワークスペース(`default`)が対象です。別ワークスペースへの投入は REST API の `workspace` 指定を使います
+- これらは CLI(`cognatesync spec` / `glossary` / `i18n` / `projects` / `job`)または REST API を使います
 
 ### 7.8 REST API(自動化向け)
 
-- `/v1/health`、`/v1/project`、`/v1/assets/glossary`、`/v1/assets/messages`、`/v1/units`、`/v1/reports`、`/v1/reports/{name}`、`/v1/manifest`、`/v1/jobs`(POST/GET)、`/v1/jobs/{id}`、`/v1/jobs/{id}/cancel`
+- `/v1/health`、`/v1/workspaces`、`/v1/metrics`、`/v1/project`、`/v1/assets/glossary`、`/v1/assets/messages`、`/v1/units`、`/v1/reports`、`/v1/reports/{name}`、`/v1/manifest`、`/v1/jobs`(POST/GET)、`/v1/jobs/{id}`、`/v1/jobs/{id}/cancel`
+- ワークスペース対象の GET は `?workspace=NAME` で切り替えます(既定 `default`。未知の名前は 404)
+- `POST /v1/jobs` は `{type, language?, params?, idempotency_key?, workspace?, priority?}` を受け付けます(`workspace` が未知なら 400)
+- `GET /v1/jobs` は `limit` / `status` / `workspace` で絞り込めます
 - OpenAPI: `/docs`、`/openapi.json`
-- 認証: `--token` / `COGNATESYNC_SERVER_TOKEN` を設定した場合、`/v1` に `Authorization: Bearer <token>` が必要(`/v1/health` は除く)
+- 認証: いずれかのトークンを設定した場合、`/v1` に `Authorization: Bearer <token>` が必要(`/v1/health` は除く)。GET は `viewer`、ジョブ作成・キャンセルは `operator`、すべての操作は `admin` が実行できます。権限不足は 403 です
 - ジョブ作成は `idempotency_key` に対応しています
+- `/v1/metrics` は HTTP リクエスト数、ジョブ状態・種別・ワークスペース別件数、所要時間、台帳の原文文字数から計算したコスト見積もりを返します
+- サーバーは `cognatesync.server` ロガーの JSON 行ログ(`server.started` / `job.created` / `job.finished` / `job.cancel` など)を出力します
 
 ```sh
 curl -X POST http://127.0.0.1:8000/v1/jobs \
   -H "Authorization: Bearer $COGNATESYNC_SERVER_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"type":"mirror","language":"ja","idempotency_key":"mirror-1"}'
+  -d '{"type":"mirror","language":"ja","workspace":"default","priority":5,"idempotency_key":"mirror-1"}'
+
+curl -s -H "Authorization: Bearer $COGNATESYNC_SERVER_TOKEN" \
+  http://127.0.0.1:8000/v1/metrics
 ```
 
 ---
@@ -536,7 +619,7 @@ cognatesync verify --suite all     # deploy も含む
 ```
 
 - V5 は `checks.v5_commands` を **L1 と L2** で実行します
-- V6 は `checks.v6_commands` と `checks.v6_browser` を **L2** で実行します
+- V6 は `checks.v6_commands` / `checks.v6_browser` / `checks.v6_scenarios` を **L2** で実行します。どれも未設定なら V6 は失敗します
 - 結果は `.cognatesync/reports/verify-<lang>-predeploy.json` などに保存されます
 
 ### 8.2 ゲート(まとめて確認)
@@ -612,7 +695,42 @@ checks:
 ### 9.3 実ブラウザの E2E を追加する
 
 - `v6_browser` は「ページが開いて日本語が含まれるか + expect_text」のスモークです
-- 操作を伴う E2E は、`v6_commands` に Playwright のテスト(例 `python -m pytest -q e2e`)を追加するか、別スクリプトで L3 に対して実行します
+- 複数画面・操作を伴う E2E は `checks.v6_scenarios` に宣言的に書けます(Playwright を内部で使用):
+
+```yaml
+checks:
+  v6_browser:
+    command: python -m flask --app app run --port 5055
+    url: http://127.0.0.1:5055/
+    executable_path: /usr/bin/google-chrome
+  v6_scenarios:
+    - name: poker-flow
+      timeout_seconds: 30
+      retries: 1
+      steps:
+        - action: click
+          selector: '[data-testid="button-hint"]'
+        - action: assert_text
+          selector: '[data-testid="hint"]'
+          text_by_lang:
+            en: "Your win rate is about"
+            ja: "あなたの勝率は約"
+        - action: goto
+          url: /rules
+        - action: screenshot
+          path: rules.png
+      languages:
+        en:
+          expect_text: ["Poker rules"]
+        ja:
+          expect_text: ["ポーカーのルール"]
+```
+
+- 主なアクション: `goto` / `click` / `fill` / `select` / `press` / `wait_for` / `assert_text` / `assert_visible` / `assert_url` / `assert_script` / `screenshot`
+- 言語別の期待値は `languages.<lang>` と `text_by_lang` で指定します。`name` は一意にします
+- スクリーンショットは `.cognatesync/scenarios/<language>/<scenario>/` に保存されます(シナリオ内の `path` はこのディレクトリからの相対パス)
+- 失敗時は自動で `failure-step-<N>.png` が保存されます(`screenshot_on_failure: false` で無効化)
+- 既存の E2E テストをそのまま使う場合は `v6_commands` にコマンド(例 `python -m pytest -q e2e`)を追加します
 
 ### 9.4 Node.js スタックの注意
 
@@ -641,6 +759,11 @@ checks:
 | `package` が L3 を作らない(終了コード 5) | V0〜V6 のいずれかが不合格。`/web/reports` または `cognatesync report` で確認 |
 | Web 画面にアクセスできない | `serve` の host / port、SSH トンネル、ファイアウォールを確認 |
 | `/v1` が 401 | `--token` / `COGNATESYNC_SERVER_TOKEN` と `Authorization: Bearer` を確認 |
+| `/v1` が 403 | RBAC の権限不足。GET は `viewer`、ジョブ作成・キャンセルは `operator`、全操作は `admin` のトークンを使う |
+| ジョブが `queued` のまま進まない | 同じワークスペースで別ジョブが実行中でないか(`/v1/jobs?workspace=...`)。別ワークスペースは並列実行されるが同一ワークスペースは直列。必要なら `--workers` と `--workspace` を確認 |
+| `projects` コマンドが `projects.yaml` エラー | モノレポルートで実行しているか、`path` が重複・入れ子でないか、`depends_on` が存在して循環していないかを確認 |
+| `i18n import` が重複キーエラー | 正規化後のキーが衝突している。`--format` とキー名を確認 |
+| V6 シナリオが失敗 | `selector` / `url` / 待機条件、`text_by_lang`、`timeout_seconds`、`retries`、`.cognatesync/scenarios/` のスクリーンショットを確認 |
 | YAML のパースエラー | config・カタログ・用語集のインデントと引用符を確認 |
 | Node.js のテストが依存不足 | プロジェクトで `npm install`、`tsc` が PATH にあるか確認 |
 | 日本語の訳が不自然 | `/web/units` で override / 承認、または承認済みカタログで差し替え → `mirror` 再実行 |
@@ -655,7 +778,10 @@ checks:
 - **`.cognatesync/` の台帳・オーバーライドは手で壊さない**。Web 画面または CLI を使う
 - **バックアップ**: L1 のリポジトリと `.cognatesync/`、必要なら L3 をバックアップする
 - **翻訳エンジン**: 外部 SaaS は使わず、ローカルの OpenAI 互換エンドポイントを設定する
-- **ジョブ**: 単一ワーカーで順番に実行されます。長時間の mirror はキューに積まれます
+- **ジョブ**: ワークスペース別キューで処理します。同一ワークスペースは 1 ジョブずつ、別ワークスペースは `--workers` の数だけ並列実行されます。長時間の mirror はキューに積まれます
+- **API 認証/RBAC**: トークン未設定なら `/v1` は開放されます。公開環境では `admin` / `operator` / `viewer` トークンを設定し、環境変数(`COGNATESYNC_SERVER_TOKEN` / `COGNATESYNC_SERVER_OPERATOR_TOKEN` / `COGNATESYNC_SERVER_VIEWER_TOKEN`)または `serve` のオプションで渡します
+- **可観測性**: `cognatesync.server` ロガーの JSON 行ログと `GET /v1/metrics`(HTTP・ジョブ件数、所要時間、台帳文字数からのトークン/コスト見積もり)を利用できます。コスト単価は `--cost-per-million-tokens` で指定します
+- **ジョブ DB**: `.cognatesync/jobs.db`(SQLite WAL)にジョブ履歴が蓄積されます。再起動時に `running` のままのジョブは `failed` に回復されます
 - **AGENTS.md / レポート**: `AGENTS.md` は `rules` で再生成。レポートは `.cognatesync/reports/` に蓄積されます
 
 ---
@@ -670,13 +796,17 @@ checks:
 | `cognatesync spec --input docs/spec_ja.md [--terms terms.yaml] [--prune]` | 日本語仕様 → 英語手順書・メッセージ登録 |
 | `cognatesync rules [--check]` | AGENTS.md 生成・確認 |
 | `cognatesync glossary lookup/add-term/add-message/list/extract` | 用語・メッセージの管理 |
+| `cognatesync i18n import --format <fmt> --input <file> [--language ja]` | 外部 i18n ファイルを取り込み YAML カタログへマージ |
+| `cognatesync i18n export --format <fmt> --output <file> [--language ja]` | YAML メッセージカタログを外部 i18n 形式へ書き出し |
+| `cognatesync projects list` / `graph` / `impact` | モノレポのパッケージ・依存グラフ・影響範囲の確認 |
+| `cognatesync projects audit` / `mirror` / `verify` / `package [--package NAME] [--changed] [--changed-file PATH] [--since REF]` | モノレポで選択パッケージを実行 |
 | `cognatesync audit [--json] [--fast]` | 監査 |
 | `cognatesync gate --stage precommit|full` | ゲート |
 | `cognatesync mirror [--lang ja] [--out ...]` | L2 生成 |
 | `cognatesync verify [--suite predeploy|deploy|all]` | V0〜V8 検証 |
 | `cognatesync package [--lang ja]` | L3 生成 + manifest + V7/V8 |
 | `cognatesync report` / `status` | レポート・状態 |
-| `cognatesync serve [--host 127.0.0.1] [--port 8000] [--token ...]` | REST + Web 管理画面 |
+| `cognatesync serve [--host 127.0.0.1] [--port 8000] [--token ...] [--viewer-token ...] [--operator-token ...] [--workspace NAME=PATH] [--workers N] [--cost-per-million-tokens USD]` | REST + Web 管理画面(マルチワークスペース、RBAC、メトリクス対応) |
 | `cognatesync job list|status <id>` | ジョブ確認 |
 | `cognatesync mcp` | MCP サーバー(stdio) |
 
@@ -702,12 +832,14 @@ checks:
 ### 12.4 参考ドキュメント
 
 - `README.md`: コマンド・設定・検証の概要
+- `docs/plan/CognateSync詳細仕様書_20261226.md`: 詳細仕様(設定・抽出・翻訳・サーバー・CLI)
 - `docs/plan/CognateSync仕様案_20261220.md`: 仕様
 - `docs/plan/CognateSyncアーキテクチャ検討_20261215.md`: アーキテクチャ
-- `docs/plan/CognateSync開発報告書_20261220.md`: 開発報告(実験結果・不具合対応)
+- `docs/plan/CognateSync開発報告書_20261226.md`: 開発報告(実験結果・不具合対応)
 - `docs/m3/realistic_e2e_report.md`: 実用ケースの試験レポート
 - `docs/m3/poker_cognatesync_report.md`: ポーカーゲームの実装レポート
 - `docs/m3/p1_p2_improvements.md`: 監査・spec 改善の記録
+- `benchmarks/README.md`: ベンチマーク手順と結果
 
 ---
 

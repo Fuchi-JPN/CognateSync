@@ -1,10 +1,10 @@
 # CognateSync Usage Guide
 
-> English translation of the Japanese original: [CognateSync利用ガイド_20261220.md](CognateSync利用ガイド_20261220.md).
+> English translation of the Japanese original: [CognateSync利用ガイド_20261226.md](CognateSync利用ガイド_20261226.md).
 
 - **Version**: 2026-12-20
 - **Audience**: People who want to use CognateSync on a Linux server and build an application with a general-purpose AI coding agent and the web management console (Japanese)
-- **Related**: `README.md`, `docs/plan/CognateSync仕様案_20261220.md`, `docs/plan/CognateSync開発報告書_20261220.md`
+- **Related**: `README.md`, `docs/plan/CognateSync仕様案_20261220.md`, `docs/plan/CognateSync開発報告書_20261226.md`
 
 ---
 
@@ -706,7 +706,7 @@ checks:
 - `README.md`: Overview of commands, configuration, and verification
 - `docs/plan/CognateSync仕様案_20261220.md`: Specification
 - `docs/plan/CognateSyncアーキテクチャ検討_20261215.md`: Architecture
-- `docs/plan/CognateSync開発報告書_20261220.md`: Development report (experiment results and bug fixes)
+- `docs/plan/CognateSync開発報告書_20261226.md`: Development report (experiment results and bug fixes)
 - `docs/m3/realistic_e2e_report.md`: Test report for realistic cases
 - `docs/m3/poker_cognatesync_report.md`: Implementation report for the poker game
 - `docs/m3/p1_p2_improvements.md`: Record of audit and spec improvements

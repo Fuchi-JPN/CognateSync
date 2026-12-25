@@ -1,6 +1,6 @@
 # CognateSync Development Report
 
-> English translation of the Japanese original: [CognateSync開発報告書_20261220.md](./CognateSync開発報告書_20261220.md).
+> English translation of the Japanese original: [CognateSync開発報告書_20261226.md](./CognateSync開発報告書_20261226.md).
 
 - **Date created**: 2026-12-20
 - **Subject**: Design, implementation, and verification of CognateSync (auditable multilingual source-generation framework)
@@ -319,4 +319,4 @@ python e2e/poker_e2e.py
 | Execution scripts | `experiments/m3_case.py`, `experiments/m3_run.py`, `experiments/m3_stats.py`, `experiments/m3_revision_scenario.py`, `experiments/realistic_run.py` |
 | E2E | `e2e/realistic_e2e.py`, `e2e/poker_e2e.py` |
 | Engine evaluation | `experiments/plamo_eval_units.yaml`, `experiments/evaluate_engine.py`, `experiments/plamo_eval_report.json`, `experiments/plamo_eval_human_review.md` |
-| This report | `docs/plan/CognateSync開発報告書_20261220.md` |
+| This report | `docs/plan/CognateSync開発報告書_20261226.md` |
